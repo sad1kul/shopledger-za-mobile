@@ -4,7 +4,7 @@ import { migrations } from "./migrations";
 
 describe("migrations", () => {
   it("are strictly ordered and contain the foundation tables", () => {
-    expect(migrations.map(({ version }) => version)).toEqual([1]);
+    expect(migrations.map(({ version }) => version)).toEqual([1, 2]);
     const sql = migrations.map(({ sql }) => sql).join(" ");
     for (const table of [
       "schema_migrations",
