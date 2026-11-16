@@ -26,7 +26,7 @@ export async function api<T>(path:string,token:string|null=null, init:RequestIni
   return data as T;
 }
 export const signIn=(username:string,password:string)=>api<Session>("/auth/login",null,{method:"POST",body:JSON.stringify({username,password})});
-export const money=(cents:number)=>`R ${(cents/100).toFixed(2)}`;
+export const money=(cents:number)=>`${cents<0?"-":""}R ${(Math.abs(cents)/100).toFixed(2)}`;
 export const centsFromInput=(value:string):number|null=>{
   if(!/^\d+(\.\d{1,2})?$/.test(value.trim()))return null;
   const [whole,fraction=""]=value.trim().split(".");

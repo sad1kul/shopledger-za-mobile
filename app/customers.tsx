@@ -1,4 +1,4 @@
-import { Redirect,useFocusEffect } from "expo-router";
+import { Redirect } from "expo-router";
 import { Plus,Search,WalletCards,ArrowDownLeft,ArrowUpRight } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import { useCallback,useEffect,useRef,useState } from "react";
@@ -31,9 +31,6 @@ export default function Customers(){
     catch(e){setError(e instanceof Error?e.message:"Could not load account")}
   },[token]);
   useEffect(()=>{const timer=setTimeout(()=>void loadList(query),250);return()=>clearTimeout(timer)},[query,loadList]);
-  useFocusEffect(useCallback(()=>{
-    void loadList(query);if(selected)void loadDetail(selected);
-  },[loadList,loadDetail,query,selected]));
   async function create(){
     if(!session||busy||!name.trim())return;
     setBusy(true);setError("");setMessage("");

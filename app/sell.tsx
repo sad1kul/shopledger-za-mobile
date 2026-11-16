@@ -1,4 +1,4 @@
-import { Redirect,useFocusEffect } from "expo-router";
+import { Redirect } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { Search,Plus,Minus,Trash2,WalletCards,CreditCard,CheckCircle2 } from "lucide-react-native";
 import { useCallback,useEffect,useMemo,useRef,useState } from "react";
@@ -29,10 +29,6 @@ export default function Sell(){
     finally{if(seq===searchSeq.current)setLoading(false);}
   },[token]);
   useEffect(()=>{const timer=setTimeout(()=>{void reload(query)},300);return ()=>clearTimeout(timer)},[query,reload]);
-  useFocusEffect(useCallback(()=>{
-    if(query.trim()) void reload(query);
-    return ()=>{};
-  },[query,reload]));
   useEffect(()=>{
     if(!query.trim())return;
     const timer=setInterval(()=>{void reload(query)},10000);

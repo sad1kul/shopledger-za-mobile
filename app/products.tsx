@@ -1,4 +1,4 @@
-import { Redirect,useFocusEffect } from "expo-router";
+import { Redirect } from "expo-router";
 import { Plus,Search,Save } from "lucide-react-native";
 import { useCallback,useEffect,useState } from "react";
 import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
@@ -24,7 +24,6 @@ export default function Products(){
     finally{setLoading(false)}
   },[token]);
   useEffect(()=>{const timeout=setTimeout(()=>{void reload(query)},250);return()=>clearTimeout(timeout)},[reload,query]);
-  useFocusEffect(useCallback(()=>{void reload(query)},[reload,query]));
   function change<K extends keyof Form>(key:K,value:Form[K]){setForm(prev=>({...prev,[key]:value}))}
   function edit(p:Product){setSelected(p);setForm({name:p.name,sku:p.sku||"",category:p.category||"",price:(p.priceCents/100).toFixed(2),cost:(p.costCents/100).toFixed(2),stock:String(p.stockQty),reorder:String(p.reorderLevel),active:p.active});setShowForm(true);setMessage("");}
   function add(){setSelected(null);setForm(empty);setShowForm(true);setMessage("");}
