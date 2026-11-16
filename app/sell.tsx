@@ -49,16 +49,16 @@ export default function Sell(){
   const selected=customers.find(c=>c.id===customerId);
   function add(item:Product){
     setError("");setReceipt(null);saleId.current=null;
-    if(item.stockQty<=0){setError("This product is out of stock");return}
+    if(item.trackInventory&&item.stockQty<=0){setError("This product is out of stock");return}
     setCart(previous=>{
       const current=previous.find(row=>row.product.id===item.id);
-      if(current)return previous.map(row=>row.product.id===item.id?{...row,quantity:Math.min(item.stockQty,row.quantity+1)}:row);
+      if(current)return previous.map(row=>row.product.id===item.id?{...row,quantity:item.trackInventory?Math.min(item.stockQty,row.quantity+1):row.quantity+1}:row);
       return [...previous,{product:item,quantity:1}];
     });
   }
   function qty(id:string,delta:number){
     saleId.current=null;setReceipt(null);
-    setCart(previous=>previous.map(item=>item.product.id===id?{...item,quantity:Math.max(0,Math.min(item.product.stockQty,item.quantity+delta))}:item).filter(item=>item.quantity>0));
+    setCart(previous=>previous.map(item=>item.product.id===id?{...item,quantity:Math.max(0,item.product.trackInventory?Math.min(item.product.stockQty,item.quantity+delta):item.quantity+delta)}:item).filter(item=>item.quantity>0));
   }
   async function checkout(){
     if(!session||busy||cart.length===0)return;
@@ -81,7 +81,7 @@ export default function Sell(){
     </View>
     <Text style={[S.muted,{marginVertical:12}]}>{query.trim()?loading?"Searching…":results.length+" matching products":"Enter a product name or SKU to begin. The list starts empty."}</Text>
     {query.trim()&&results.map(item=><Pressable accessibilityRole="button" key={item.id} onPress={()=>add(item)} style={{borderWidth:1,borderColor:C.line,borderRadius:12,padding:13,marginBottom:9,backgroundColor:C.white,flexDirection:"row",gap:9,alignItems:"center"}}>
-      <View style={{flex:1,gap:3}}><Text style={{fontSize:16,fontWeight:"800",color:C.text}}>{item.name}</Text><Text style={S.muted}>SKU: {item.sku||"—"}{item.category?" · "+item.category:""}</Text><Text style={{color:item.stockQty===0?C.red:C.green,fontWeight:"700",fontSize:13}}>Stock: {item.stockQty}</Text></View>
+      <View style={{flex:1,gap:3}}><Text style={{fontSize:16,fontWeight:"800",color:C.text}}>{item.name}</Text><Text style={S.muted}>SKU: {item.sku||"—"}{item.category?" · "+item.category:""}</Text><Text style={{color:item.trackInventory&&item.stockQty===0?C.red:C.green,fontWeight:"700",fontSize:13}}>Stock: {item.trackInventory?item.stockQty:"Not tracked"}</Text></View>
       <View style={{alignItems:"flex-end",gap:8}}><Text style={{fontSize:17,fontWeight:"900",color:C.navy}}>{money(item.priceCents)}</Text><View style={{backgroundColor:C.pale,padding:6,borderRadius:8}}><Plus size={21} color={C.blue}/></View></View>
     </Pressable>)}
     {query.trim()&&!loading&&results.length===0&&<Notice message="No matching products found" isError={false}/>}
@@ -91,7 +91,7 @@ export default function Sell(){
     {!cart.length&&<Text style={[S.muted,{paddingVertical:12}]}>Select a product from the search results to build the cart.</Text>}
     {cart.map(line=><View key={line.product.id} style={{paddingVertical:12,borderBottomColor:C.line,borderBottomWidth:1,gap:6}}>
       <View style={{flexDirection:"row",justifyContent:"space-between",gap:12}}><Text style={[S.text,{fontWeight:"800",flex:1}]}>{line.product.name}</Text><Text style={{fontWeight:"900",color:C.navy}}>{money(line.product.priceCents*line.quantity)}</Text></View>
-      <Text style={S.muted}>{money(line.product.priceCents)} each · {line.product.stockQty} available</Text>
+      <Text style={S.muted}>{money(line.product.priceCents)} each · {line.product.trackInventory?line.product.stockQty+" available":"Stock not tracked"}</Text>
       <View style={S.row}>
         <Pressable onPress={()=>qty(line.product.id,-1)} accessibilityLabel={"Reduce "+line.product.name} style={{padding:9,backgroundColor:C.pale,borderRadius:8}}><Minus size={17} color={C.navy}/></Pressable>
         <Text style={{minWidth:34,textAlign:"center",fontSize:17,fontWeight:"800"}}>{line.quantity}</Text>

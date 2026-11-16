@@ -4,11 +4,11 @@ import { useCallback,useEffect,useState } from "react";
 import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
 import { api,body,centsFromInput,money } from "../src/online/api";
 import { useAuth } from "../src/online/auth-context";
-import type { Product } from "../src/online/types";
+import type { Product, StockMovement } from "../src/online/types";
 import { C,Panel,Page,S,Field,Button,Notice,Loading,RefreshAction } from "../src/online/ui";
 
-type Form={name:string;sku:string;category:string;price:string;cost:string;stock:string;reorder:string;active:boolean};
-const empty:Form={name:"",sku:"",category:"",price:"",cost:"0",stock:"0",reorder:"5",active:true};
+type Form={name:string;sku:string;category:string;price:string;cost:string;stock:string;reorder:string;trackInventory:boolean;active:boolean};
+const empty:Form={name:"",sku:"",category:"",price:"",cost:"0",stock:"0",reorder:"5",trackInventory:true,active:true};
 export default function Products(){
   const {session}=useAuth();const {width}=useWindowDimensions();const wide=width>=850;
   const [products,setProducts]=useState<Product[]>([]);const [query,setQuery]=useState("");
@@ -16,6 +16,7 @@ export default function Products(){
   const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);
   const [showForm,setShowForm]=useState(false);const [selected,setSelected]=useState<Product|null>(null);
   const [form,setForm]=useState<Form>(empty);
+  const [history,setHistory]=useState<StockMovement[]>([]);
   const token=session?.token||"";const admin=session?.user.role==="ADMIN";
   const reload=useCallback(async(q:string)=>{
     if(!token)return;setLoading(true);
@@ -25,8 +26,8 @@ export default function Products(){
   },[token]);
   useEffect(()=>{const timeout=setTimeout(()=>{void reload(query)},250);return()=>clearTimeout(timeout)},[reload,query]);
   function change<K extends keyof Form>(key:K,value:Form[K]){setForm(prev=>({...prev,[key]:value}))}
-  function edit(p:Product){setSelected(p);setForm({name:p.name,sku:p.sku||"",category:p.category||"",price:(p.priceCents/100).toFixed(2),cost:(p.costCents/100).toFixed(2),stock:String(p.stockQty),reorder:String(p.reorderLevel),active:p.active});setShowForm(true);setMessage("");}
-  function add(){setSelected(null);setForm(empty);setShowForm(true);setMessage("");}
+  function edit(p:Product){setSelected(p);setForm({name:p.name,sku:p.sku||"",category:p.category||"",price:(p.priceCents/100).toFixed(2),cost:(p.costCents/100).toFixed(2),stock:String(p.stockQty),reorder:String(p.reorderLevel),trackInventory:p.trackInventory,active:p.active});setShowForm(true);setMessage("");void api<StockMovement[]>("/products/"+p.id+"/movements",token).then(setHistory).catch(()=>setHistory([]));}
+  function add(){setSelected(null);setHistory([]);setForm(empty);setShowForm(true);setMessage("");}
   async function save(){
     if(!session||busy)return;
     const priceCents=centsFromInput(form.price),costCents=centsFromInput(form.cost);
@@ -34,7 +35,7 @@ export default function Products(){
     if(!form.name.trim()||priceCents===null||costCents===null||!Number.isInteger(stockQty)||stockQty<0||!Number.isInteger(reorderLevel)||reorderLevel<0){setError("Check product name, money amounts, stock quantity and reorder level.");return;}
     setBusy(true);setError("");setMessage("");
     try{
-      const data={name:form.name.trim(),sku:form.sku.trim()||null,category:form.category.trim()||null,priceCents,costCents,stockQty,reorderLevel,active:form.active};
+      const data={name:form.name.trim(),sku:form.sku.trim()||null,category:form.category.trim()||null,priceCents,costCents,stockQty,reorderLevel,trackInventory:form.trackInventory,active:form.active};
       await api(selected?"/products/"+selected.id:"/products",session.token,{...body(data),method:selected?"PATCH":"POST"});
       setShowForm(false);setSelected(null);setForm(empty);setMessage("Product saved to the central database.");
       await reload(query);
@@ -49,7 +50,7 @@ export default function Products(){
     {products.map(item=><Pressable key={item.id} onPress={()=>{if(admin)edit(item)}} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,gap:5}}>
       <View style={{flexDirection:"row",justifyContent:"space-between",gap:10}}><Text style={{fontSize:16,fontWeight:"800",color:C.text,flex:1}}>{item.name}</Text><Text style={{fontWeight:"900",color:C.navy}}>{money(item.priceCents)}</Text></View>
       <Text style={S.muted}>SKU: {item.sku||"—"} · {item.category||"Uncategorized"}</Text>
-      <View style={{flexDirection:"row",justifyContent:"space-between"}}><Text style={{color:item.stockQty<=item.reorderLevel?C.red:C.green,fontWeight:"700"}}>Stock: {item.stockQty}{item.stockQty<=item.reorderLevel?" · Low stock":""}</Text><Text style={S.muted}>{item.active?"Active":"Inactive"}{admin?" · Tap to edit":""}</Text></View>
+      <View style={{flexDirection:"row",justifyContent:"space-between"}}><Text style={{color:item.trackInventory&&item.stockQty<=item.reorderLevel?C.red:C.green,fontWeight:"700"}}>Stock: {item.trackInventory?item.stockQty:"Not tracked"}{item.trackInventory&&item.stockQty<=item.reorderLevel?" · Low stock":""}</Text><Text style={S.muted}>{item.active?"Active":"Inactive"}{admin?" · Tap to edit":""}</Text></View>
     </Pressable>)}
     {!loading&&!products.length&&<Text style={S.muted}>No products match this search.</Text>}
   </Panel>;
@@ -62,8 +63,10 @@ export default function Products(){
     <Field label="Selling price (R) *" value={form.price} keyboardType="decimal-pad" onChangeText={v=>change("price",v)}/>
     <Field label="Cost price (R)" value={form.cost} keyboardType="decimal-pad" onChangeText={v=>change("cost",v)}/>
     <View style={{flexDirection:"row",gap:12}}><View style={{flex:1}}><Field label="Stock quantity *" value={form.stock} keyboardType="number-pad" onChangeText={v=>change("stock",v)}/></View><View style={{flex:1}}><Field label="Reorder level" value={form.reorder} keyboardType="number-pad" onChangeText={v=>change("reorder",v)}/></View></View>
+    <Pressable onPress={()=>change("trackInventory",!form.trackInventory)} style={[S.row,{padding:12,backgroundColor:C.bg,borderRadius:10,marginBottom:10}]}><Text style={{color:C.text,fontWeight:"700"}}>Track inventory</Text><Text style={{marginLeft:"auto",color:form.trackInventory?C.green:C.muted,fontWeight:"800"}}>{form.trackInventory?"Yes ✓":"No"}</Text></Pressable>
     <Pressable onPress={()=>change("active",!form.active)} style={[S.row,{padding:12,backgroundColor:C.bg,borderRadius:10,marginBottom:15}]}><Text style={{color:C.text,fontWeight:"700"}}>Available for sale</Text><Text style={{marginLeft:"auto",color:form.active?C.green:C.red,fontWeight:"800"}}>{form.active?"Yes ✓":"No"}</Text></Pressable>
     <Button label={busy?"Saving…":"Save Product"} icon={Save} onPress={()=>void save()} disabled={busy}/>
+    {selected&&<View style={{marginTop:20}}><Text style={[S.section,{marginBottom:8}]}>Stock movements</Text>{history.slice(0,10).map(x=><View key={x.id} style={{borderBottomWidth:1,borderColor:C.line,paddingVertical:8,flexDirection:"row",justifyContent:"space-between"}}><Text style={S.muted}>{x.type} · {new Date(x.createdAt).toLocaleDateString("en-ZA")}</Text><Text style={{color:x.deltaQty<0?C.red:C.green,fontWeight:"800"}}>{x.deltaQty>0?"+":""}{x.deltaQty} → {x.afterQty}</Text></View>)}{!history.length&&<Text style={S.muted}>No stock adjustments recorded.</Text>}</View>}
   </Panel>:null;
   return <Page title="Products" action={<RefreshAction onPress={()=>void reload(query)}/>}>
     <Text style={[S.title,{marginBottom:5}]}>Product Management</Text><Text style={[S.muted,{marginBottom:16}]}>Search and update live inventory. No images or file uploads.</Text>

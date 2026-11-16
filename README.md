@@ -10,7 +10,7 @@ This feature branch replaces the original offline-driven application flow. Produ
 - Sell screen starts with **no products displayed**. Search by product name, SKU or barcode text to load live results (price and stock).
 - Cash checkout or a full-width **Add to Customer Account** action.
 - Credit charges add to customer balance; partial/full repayments reduce it. A ledger shows transactions.
-- Simplified, text-only product create/edit form for admins.
+- Simplified, text-only product create/edit form for admins with inventory tracking, opening stock, reorder level, and stock audit history.
 - Basic admin-managed user list and daily sales summary.
 - Server verifies all checkout prices, permissions and stock, and commits a sale in a transaction.
 
