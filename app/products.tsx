@@ -1,0 +1,77 @@
+import { Redirect,useFocusEffect } from "expo-router";
+import { Plus,Search,Save,Edit3 } from "lucide-react-native";
+import { useCallback,useEffect,useState } from "react";
+import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
+import { api,body,centsFromInput,money } from "../src/online/api";
+import { useAuth } from "../src/online/auth-context";
+import type { Product } from "../src/online/types";
+import { C,Panel,Page,S,Field,Button,Notice,Loading,RefreshAction } from "../src/online/ui";
+
+type Form={name:string;sku:string;category:string;price:string;cost:string;stock:string;reorder:string;active:boolean};
+const empty:Form={name:"",sku:"",category:"",price:"",cost:"0",stock:"0",reorder:"5",active:true};
+export default function Products(){
+  const {session}=useAuth();const {width}=useWindowDimensions();const wide=width>=850;
+  const [products,setProducts]=useState<Product[]>([]);const [query,setQuery]=useState("");
+  const [error,setError]=useState("");const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);
+  const [showForm,setShowForm]=useState(false);const [selected,setSelected]=useState<Product|null>(null);
+  const [form,setForm]=useState<Form>(empty);
+  const token=session?.token||"";const admin=session?.user.role==="ADMIN";
+  const reload=useCallback(async(q:string)=>{
+    if(!token)return;setLoading(true);
+    try{setProducts(await api<Product[]>("/products?q="+encodeURIComponent(q),token))}
+    catch(e){setError(e instanceof Error?e.message:"Unable to load products")}
+    finally{setLoading(false)}
+  },[token]);
+  useEffect(()=>{const timeout=setTimeout(()=>{void reload(query)},250);return()=>clearTimeout(timeout)},[reload,query]);
+  useFocusEffect(useCallback(()=>{void reload(query)},[reload,query]));
+  function change<K extends keyof Form>(key:K,value:Form[K]){setForm(prev=>({...prev,[key]:value}))}
+  function edit(p:Product){setSelected(p);setForm({name:p.name,sku:p.sku||"",category:p.category||"",price:(p.priceCents/100).toFixed(2),cost:(p.costCents/100).toFixed(2),stock:String(p.stockQty),reorder:String(p.reorderLevel),active:p.active});setShowForm(true);setMessage("");}
+  function add(){setSelected(null);setForm(empty);setShowForm(true);setMessage("");}
+  async function save(){
+    if(!session||busy)return;
+    const priceCents=centsFromInput(form.price),costCents=centsFromInput(form.cost);
+    const stockQty=Number(form.stock),reorderLevel=Number(form.reorder);
+    if(!form.name.trim()||priceCents===null||costCents===null||!Number.isInteger(stockQty)||stockQty<0||!Number.isInteger(reorderLevel)||reorderLevel<0){setError("Check product name, money amounts, stock quantity and reorder level.");return;}
+    setBusy(true);setError("");setMessage("");
+    try{
+      const data={name:form.name.trim(),sku:form.sku.trim()||null,category:form.category.trim()||null,priceCents,costCents,stockQty,reorderLevel,active:form.active};
+      await api(selected?"/products/"+selected.id:"/products",session.token,{...body(data),method:selected?"PATCH":"POST"});
+      setShowForm(false);setSelected(null);setForm(empty);setMessage("Product saved to the central database.");
+      await reload(query);
+    }catch(e){setError(e instanceof Error?e.message:"Save failed")}
+    finally{setBusy(false)}
+  }
+  if(!session)return <Redirect href="/"/>;
+  const list=<Panel style={{flex:1}}>
+    <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:10}}><Text style={S.section}>Products</Text>{admin&&<Button label="Add" icon={Plus} onPress={add}/>}</View>
+    <View style={[S.row,{borderWidth:1,borderColor:C.line,borderRadius:10,paddingLeft:12,marginBottom:10}]}><Search color={C.blue} size={20}/><TextInput value={query} onChangeText={setQuery} placeholder="Search product name or SKU" style={{flex:1,minHeight:48,color:C.text}}/></View>
+    {loading&&<Loading/>}
+    {products.map(item=><Pressable key={item.id} onPress={()=>{if(admin)edit(item)}} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,gap:5}}>
+      <View style={{flexDirection:"row",justifyContent:"space-between",gap:10}}><Text style={{fontSize:16,fontWeight:"800",color:C.text,flex:1}}>{item.name}</Text><Text style={{fontWeight:"900",color:C.navy}}>{money(item.priceCents)}</Text></View>
+      <Text style={S.muted}>SKU: {item.sku||"—"} · {item.category||"Uncategorized"}</Text>
+      <View style={{flexDirection:"row",justifyContent:"space-between"}}><Text style={{color:item.stockQty<=item.reorderLevel?C.red:C.green,fontWeight:"700"}}>Stock: {item.stockQty}{item.stockQty<=item.reorderLevel?" · Low stock":""}</Text><Text style={S.muted}>{item.active?"Active":"Inactive"}{admin?" · Tap to edit":""}</Text></View>
+    </Pressable>)}
+    {!loading&&!products.length&&<Text style={S.muted}>No products match this search.</Text>}
+  </Panel>;
+  const editor=admin&&showForm?<Panel style={{flex:1}}>
+    <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><Text style={S.section}>{selected?"Edit Product":"New Product"}</Text><Pressable onPress={()=>setShowForm(false)}><Text style={{color:C.blue,fontWeight:"700"}}>Close</Text></Pressable></View>
+    <Text style={[S.muted,{marginBottom:12}]}>No product images. All values save directly to the server.</Text>
+    <Field label="Product name *" value={form.name} onChangeText={v=>change("name",v)} placeholder="e.g. A4 Copy Paper (500 sheets)"/>
+    <Field label="SKU / Barcode (optional)" value={form.sku} onChangeText={v=>change("sku",v)} placeholder="PAP-A4-500"/>
+    <Field label="Category (optional)" value={form.category} onChangeText={v=>change("category",v)} placeholder="Stationery"/>
+    <Field label="Selling price (R) *" value={form.price} keyboardType="decimal-pad" onChangeText={v=>change("price",v)}/>
+    <Field label="Cost price (R)" value={form.cost} keyboardType="decimal-pad" onChangeText={v=>change("cost",v)}/>
+    <View style={{flexDirection:"row",gap:12}}><View style={{flex:1}}><Field label="Stock quantity *" value={form.stock} keyboardType="number-pad" onChangeText={v=>change("stock",v)}/></View><View style={{flex:1}}><Field label="Reorder level" value={form.reorder} keyboardType="number-pad" onChangeText={v=>change("reorder",v)}/></View></View>
+    <Pressable onPress={()=>change("active",!form.active)} style={[S.row,{padding:12,backgroundColor:C.bg,borderRadius:10,marginBottom:15}]}><Text style={{color:C.text,fontWeight:"700"}}>Available for sale</Text><Text style={{marginLeft:"auto",color:form.active?C.green:C.red,fontWeight:"800"}}>{form.active?"Yes ✓":"No"}</Text></Pressable>
+    <Button label={busy?"Saving…":"Save Product"} icon={Save} onPress={()=>void save()} disabled={busy}/>
+  </Panel>:null;
+  return <Page title="Products" action={<RefreshAction onPress={()=>void reload(query)}/>}>
+    <Text style={[S.title,{marginBottom:5}]}>Product Management</Text><Text style={[S.muted,{marginBottom:16}]}>Search and update live inventory. No images or file uploads.</Text>
+    {error?<Notice message={error}/>:null}{message?<Notice message={message} isError={false}/>:null}
+    <View style={{flexDirection:wide?"row":"column",gap:16,alignItems:"flex-start"}}>
+      <View style={{width:wide?"50%":"100%"}}>{list}</View>
+      {editor&&<View style={{width:wide?"48%":"100%"}}>{editor}</View>}
+    </View>
+  </Page>;
+}
