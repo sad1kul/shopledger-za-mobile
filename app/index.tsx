@@ -1,47 +1,25 @@
 import { Redirect } from "expo-router";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator,KeyboardAvoidingView,Platform,Text,View } from "react-native";
+import { useAuth } from "../src/online/auth-context";
+import { C,S,Field,Button,Notice } from "../src/online/ui";
 
-import { PocketPosLogo } from "@/src/components/brand/pocketpos-logo";
-import { colors, spacing } from "@/src/constants/theme";
-import { useDatabaseReady } from "@/src/db/database-provider";
-import { createBusinessRepository } from "@/src/db/repositories/business-repository";
-import { getInitialRoute } from "@/src/features/setup/initial-route";
-
-export const IndexScreen = () => {
-  const { db } = useDatabaseReady();
-  const [hasBusiness, setHasBusiness] = useState<boolean | null>(null);
-  useEffect(() => {
-    createBusinessRepository(db)
-      .get()
-      .then((business) => setHasBusiness(!!business));
-  }, [db]);
-  if (hasBusiness !== null) return <Redirect href={getInitialRoute(hasBusiness)} />;
-  return (
-    <View style={styles.container}>
-      <PocketPosLogo />
-      <Text style={styles.title}>Billing that stays in your pocket.</Text>
-      <ActivityIndicator color={colors.text} style={styles.loader} />
+export default function Login(){
+  const {session,login}=useAuth();
+  const [username,setUsername]=useState("");const [password,setPassword]=useState("");
+  const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+  if(session)return <Redirect href="/home"/>;
+  async function submit(){if(busy)return;setError("");setBusy(true);try{await login(username,password);}catch(e){setError(e instanceof Error?e.message:"Sign in failed");}finally{setBusy(false)}}
+  return <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={{flex:1,justifyContent:"center",alignItems:"center",padding:18,backgroundColor:C.bg}}>
+    <View style={{backgroundColor:C.white,padding:26,borderRadius:22,borderWidth:1,borderColor:C.line,width:"100%",maxWidth:430,gap:6}}>
+      <Text style={{fontSize:30,fontWeight:"900",color:C.navy,marginBottom:2}}>ShopLedger ZA</Text>
+      <Text style={{color:C.muted,marginBottom:18}}>Sign in to your store · Online point of sale</Text>
+      <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="Staff username"/>
+      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" placeholder="Password"/>
+      {error?<Notice message={error}/>:null}
+      <Button label={busy?"Signing in…":"Sign in"} disabled={busy||!username||!password} onPress={submit}/>
+      {busy&&<ActivityIndicator color={C.blue}/>}
+      <Text style={[S.muted,{textAlign:"center",marginTop:16}]}>Only an administrator can create user accounts. No public registration.</Text>
     </View>
-  );
-};
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing.xl,
-    backgroundColor: colors.background,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 36,
-    fontWeight: "800",
-    lineHeight: 42,
-    marginTop: spacing.md,
-  },
-  body: { color: colors.muted, fontSize: 17, lineHeight: 25, marginTop: spacing.md },
-  loader: { alignSelf: "flex-start", marginTop: spacing.lg },
-});
-
-export default IndexScreen;
+  </KeyboardAvoidingView>;
+}
