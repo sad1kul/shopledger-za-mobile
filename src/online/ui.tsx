@@ -32,7 +32,7 @@ export function Page({title,children,action}:PropsWithChildren<{title:string;act
     {title:"Reports",path:"/reports",icon:BarChart3,admin:true},
   ];
   return <View style={{flex:1,backgroundColor:C.bg}}>
-    <StatusBar style="light" backgroundColor={C.navy}/>
+    <StatusBar style="light"/>
     <View style={{backgroundColor:C.navy,paddingTop:Math.max(wide?20:14,insets.top),paddingBottom:14,paddingHorizontal:wide?30:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
       <View style={{flexShrink:1}}><Text style={{fontSize:wide?25:20,fontWeight:"900",color:"#FFFFFF"}}>ShopLedger ZA</Text><Text style={{color:"#BBD5FF",fontSize:13}}>{title} · Online</Text></View>
       <View style={S.row}>{action}<Pressable onPress={()=>{logout();router.replace("/");}} accessibilityLabel="Sign out" style={{padding:9}}><LogOut color="#FFFFFF" size={22}/></Pressable></View>
