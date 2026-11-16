@@ -1,4 +1,4 @@
-import { Redirect,router,useFocusEffect } from "expo-router";
+import { Redirect,useFocusEffect } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { Search,Plus,Minus,Trash2,WalletCards,CreditCard,CheckCircle2 } from "lucide-react-native";
 import { useCallback,useEffect,useMemo,useRef,useState } from "react";
@@ -6,7 +6,7 @@ import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native"
 import { api,money,body } from "../src/online/api";
 import { useAuth } from "../src/online/auth-context";
 import type { Product,Customer,CartItem,Sale } from "../src/online/types";
-import { C,Panel,Page,S,Notice,Button,Divider,Loading } from "../src/online/ui";
+import { C,Panel,Page,S,Notice,Button } from "../src/online/ui";
 
 type Method="CASH"|"CREDIT";
 export default function Sell(){
@@ -39,7 +39,7 @@ export default function Sell(){
     return ()=>clearInterval(timer);
   },[query,reload]);
   useEffect(()=>{
-    if(method!=="CREDIT"){setCustomers([]);return;}
+    if(method!=="CREDIT")return;
     let alive=true;
     const timer=setTimeout(()=>{
       api<Customer[]>("/customers?q="+encodeURIComponent(customerSearch),token)

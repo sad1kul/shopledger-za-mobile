@@ -29,7 +29,7 @@ export default function Reports(){
           {([["Total sales",money(data.totalCents)],["Cash sales",money(data.cashCents)],["Credit sales",money(data.creditCents)],["Outstanding credit",money(data.outstandingCents)],["Cash transactions",String(data.cashCount)],["Credit transactions",String(data.creditCount)],["Active products",String(data.activeProducts)]] as const).map(([title,value])=>
             <View key={title} style={{width:wide?"31%":"47%",minWidth:145,flexGrow:1}}><Panel><Text style={S.muted}>{title}</Text><Text style={{fontSize:22,fontWeight:"900",color:C.navy,marginTop:10}}>{value}</Text></Panel></View>)}
         </View>
-        <Panel><Text style={S.section}>Report notes</Text><Text style={[S.muted,{marginTop:10}]}>Sales totals are separate from repayments. Outstanding credit is a current balance, not today's credit sales. Refunds, VAT invoice reporting, emailed reports and cash drawer reconciliation are still planned.</Text></Panel>
+        <Panel><Text style={S.section}>Report notes</Text><Text style={[S.muted,{marginTop:10}]}>Sales totals are separate from repayments. Outstanding credit is a current balance, not today’s credit sales. Refunds, VAT invoice reporting, emailed reports and cash drawer reconciliation are still planned.</Text></Panel>
       </>}
     </AdminOnly>
   </Page>;

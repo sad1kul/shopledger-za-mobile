@@ -32,7 +32,7 @@ export default function Home(){
       <Text style={S.muted}>{session.business.name} · {session.user.role==="ADMIN"?"Administrator":"Cashier"}</Text>
     </View>
     {session.user.role==="ADMIN"&&<Panel>
-      <Text style={S.section}>Today's activity</Text>
+      <Text style={S.section}>Today’s activity</Text>
       {error?<Notice message={error}/>:null}
       <View style={{flexDirection:"row",flexWrap:"wrap",gap:12,marginTop:12}}>
         {[["Sales",report?money(report.totalCents):"—"],["Cash",report?money(report.cashCents):"—"],["Credit sales",report?money(report.creditCents):"—"],["Outstanding",report?money(report.outstandingCents):"—"]].map(([title,value])=><View key={title} style={{minWidth:wide?170:"43%",flexGrow:1,backgroundColor:C.bg,borderRadius:12,padding:14}}><Text style={S.muted}>{title}</Text><Text style={{fontSize:19,fontWeight:"900",color:C.navy,marginTop:5}}>{value}</Text></View>)}

@@ -1,5 +1,5 @@
 import { Redirect,useFocusEffect } from "expo-router";
-import { Plus,Search,Save,Edit3 } from "lucide-react-native";
+import { Plus,Search,Save } from "lucide-react-native";
 import { useCallback,useEffect,useState } from "react";
 import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
 import { api,body,centsFromInput,money } from "../src/online/api";
