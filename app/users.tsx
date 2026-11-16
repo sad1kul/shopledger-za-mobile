@@ -51,10 +51,10 @@ export default function Users(){
           <Text style={[S.section,{marginBottom:10}]}>Create staff account</Text>
           <Field label="Full name" value={displayName} onChangeText={setDisplayName} placeholder="Staff member"/>
           <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" placeholder="cashier01"/>
-          <Field label="Temporary password (12+ characters)" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"/>
+          <Field label="Temporary password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"/>
           <Text style={[S.text,{fontWeight:"700",marginBottom:8}]}>Role</Text>
           <View style={{flexDirection:"row",gap:8,marginBottom:14}}>{(["CASHIER","ADMIN"] as const).map(x=><Pressable key={x} onPress={()=>setRole(x)} style={{padding:12,borderRadius:10,flex:1,borderWidth:1,borderColor:role===x?C.blue:C.line,backgroundColor:role===x?C.pale:C.white}}><Text style={{textAlign:"center",color:C.navy,fontWeight:"800"}}>{x==="CASHIER"?"Cashier":"Admin"}</Text></Pressable>)}</View>
-          <Button label={busy?"Creating…":"Create User"} disabled={busy||!username||!displayName||password.length<12} onPress={()=>void create()}/>
+          <Button label={busy?"Creating…":"Create User"} disabled={busy||!username||!displayName||!password} onPress={()=>void create()}/>
         </Panel></View>
       </View>
     </AdminOnly>
