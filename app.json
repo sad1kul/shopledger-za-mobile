@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "ShopLedger ZA",
+    "slug": "shopledger-za",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.shopledger.za",
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.shopledger.za",
+      "versionCode": 1,
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-status-bar",
+      "expo-sharing"
+    ]
+  }
+}
