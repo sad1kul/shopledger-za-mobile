@@ -1,4 +1,6 @@
 import { usePathname,router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleDollarSign,UsersRound,Package,ShoppingCart,BarChart3,LogOut,RefreshCw } from "lucide-react-native";
 import { useWindowDimensions,ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,TextInput,View, type ViewStyle } from "react-native";
 import type { ComponentType,PropsWithChildren,ReactNode } from "react";
@@ -20,6 +22,7 @@ export const S=StyleSheet.create({
 type Icon=ComponentType<{size?:number;color?:string;strokeWidth?:number}>;
 export function Page({title,children,action}:PropsWithChildren<{title:string;action?:ReactNode}>){
   const {width}=useWindowDimensions();const wide=width>=760;
+  const insets=useSafeAreaInsets();
   const pathname=usePathname();const {session,logout}=useAuth();
   const nav:{title:string;path:string;icon:Icon;admin?:boolean}[]=[
     {title:"Home",path:"/home",icon:CircleDollarSign},
@@ -29,7 +32,8 @@ export function Page({title,children,action}:PropsWithChildren<{title:string;act
     {title:"Reports",path:"/reports",icon:BarChart3,admin:true},
   ];
   return <View style={{flex:1,backgroundColor:C.bg}}>
-    <View style={{backgroundColor:C.navy,paddingTop:wide?20:14,paddingBottom:14,paddingHorizontal:wide?30:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
+    <StatusBar style="light" backgroundColor={C.navy}/>
+    <View style={{backgroundColor:C.navy,paddingTop:Math.max(wide?20:14,insets.top),paddingBottom:14,paddingHorizontal:wide?30:16,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
       <View style={{flexShrink:1}}><Text style={{fontSize:wide?25:20,fontWeight:"900",color:"#FFFFFF"}}>ShopLedger ZA</Text><Text style={{color:"#BBD5FF",fontSize:13}}>{title} · Online</Text></View>
       <View style={S.row}>{action}<Pressable onPress={()=>{logout();router.replace("/");}} accessibilityLabel="Sign out" style={{padding:9}}><LogOut color="#FFFFFF" size={22}/></Pressable></View>
     </View>
@@ -37,7 +41,7 @@ export function Page({title,children,action}:PropsWithChildren<{title:string;act
       {nav.filter(item=>!item.admin||session?.user.role==="ADMIN").map(item=><Pressable key={item.path} onPress={()=>router.replace(item.path as never)} style={{paddingHorizontal:16,paddingVertical:11,borderRadius:11,backgroundColor:pathname===item.path?C.blue:C.white,borderWidth:1,borderColor:C.line,flexDirection:"row",gap:8,alignItems:"center"}}><item.icon color={pathname===item.path?"#FFFFFF":C.navy} size={18}/><Text style={{color:pathname===item.path?"#FFFFFF":C.navy,fontWeight:"700"}}>{item.title}</Text></Pressable>)}
     </View>}
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:wide?28:14,paddingTop:18,paddingBottom:24,flexGrow:1}}>{children}</ScrollView>
-    {!wide&&<View style={{flexDirection:"row",backgroundColor:C.white,borderTopWidth:1,borderTopColor:C.line,paddingVertical:8,justifyContent:"space-around"}}>
+    {!wide&&<View style={{flexDirection:"row",backgroundColor:C.white,borderTopWidth:1,borderTopColor:C.line,paddingTop:8,paddingBottom:Math.max(8,insets.bottom),justifyContent:"space-around"}}>
       {nav.filter(item=>!item.admin||session?.user.role==="ADMIN").map(item=><Pressable key={item.path} onPress={()=>router.replace(item.path as never)} style={{alignItems:"center",minWidth:56,gap:4,padding:4}}>
         <item.icon size={21} color={pathname===item.path?C.blue:C.muted}/><Text style={{fontSize:10,fontWeight:pathname===item.path?"800":"500",color:pathname===item.path?C.blue:C.muted}}>{item.title}</Text>
       </Pressable>)}
