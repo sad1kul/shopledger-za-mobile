@@ -14,9 +14,9 @@ type ProductRow={
   created_at:string;updated_at:string;
 };
 type CustomerRow={id:string;name:string;phone:string|null;balance_cents:number;active:number;created_at:string};
-type SaleRow={id:string;receipt_number:string;total_cents:number;payment_method:"CASH"|"CREDIT";created_at:string};
-type LedgerRow={id:string;type:"CHARGE"|"PAYMENT";amount_cents:number;note:string|null;created_at:string;sale_id:string|null};
-type MovementRow={id:string;type:"OPENING"|"ADJUSTMENT"|"SALE";before_qty:number;delta_qty:number;after_qty:number;created_at:string;sale_id:string|null};
+type SaleRow={id:string;receipt_number:string;total_cents:number;payment_method:"CASH"|"CREDIT";created_at:string;status:"completed"|"voided";void_reason:string|null;customer_name?:string|null};
+type LedgerRow={id:string;type:"CHARGE"|"PAYMENT"|"REVERSAL";amount_cents:number;note:string|null;created_at:string;sale_id:string|null};
+type MovementRow={id:string;type:"OPENING"|"ADJUSTMENT"|"SALE"|"RESTOCK";before_qty:number;delta_qty:number;after_qty:number;created_at:string;sale_id:string|null};
 type ReportRow={cash_count:number;credit_count:number;cash_cents:number;credit_cents:number;total_cents:number};
 const price=z.number().int().min(0).max(2_000_000_000);
 const positiveInteger=z.number().int().positive().max(1_000_000);
@@ -44,6 +44,12 @@ const saleInput=z.object({
 }).strict();
 const paymentInput=z.object({id:z.string().uuid(),amountCents:positiveInteger,note:z.string().trim().max(250).optional()}).strict();
 const loginInput=z.object({username:z.string().trim().toLowerCase(),password:z.string()}).strict();
+const firstRunInput=z.object({
+  storeName:z.string().trim().min(1).max(120),
+  displayName:z.string().trim().min(1).max(120),
+  username:z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/),
+  password:z.string().min(1).max(128)
+}).strict();
 
 function validate<T>(schema:ZodType<T>,value:unknown):T{
   const result=schema.safeParse(value);
@@ -67,7 +73,7 @@ function mapCustomer(row:CustomerRow):Customer{
   return {id:row.id,name:row.name,phone:row.phone,balanceCents:row.balance_cents,active:row.active===1};
 }
 function mapSale(row:SaleRow):Sale{
-  return {id:row.id,receiptNumber:row.receipt_number,totalCents:row.total_cents,paymentMethod:row.payment_method,createdAt:row.created_at};
+  return {id:row.id,receiptNumber:row.receipt_number,totalCents:row.total_cents,paymentMethod:row.payment_method,createdAt:row.created_at,status:row.status,voidReason:row.void_reason,customerName:row.customer_name||null};
 }
 const dateZA=(date:Date):string=>{
   const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
@@ -96,13 +102,30 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
   const payload=readBody(init);
   let result:unknown;
 
+  if(pathname==="/auth/setup"&&method==="POST"){
+    const input=validate(firstRunInput,payload);
+    const id=newId(),salt=newId(),digest=await passwordDigest(input.password,salt),createdAt=new Date().toISOString();
+    await db.withExclusiveTransactionAsync(async tx=>{
+      const existing=await tx.getFirstAsync<{count:number}>("SELECT count(*) AS count FROM demo_users");
+      if((existing?.count??0)>0)throw new Error("Store is already configured. Sign in as administrator.");
+      await tx.runAsync("INSERT INTO demo_store(id,name) VALUES(1,?)",input.storeName);
+      await tx.runAsync("INSERT INTO demo_users(id,username,display_name,salt,password_digest,role,active,created_at) VALUES (?,?,?,?,?,'ADMIN',1,?)",
+        id,input.username,input.displayName,salt,digest,createdAt);
+    });
+    const current=await db.getFirstAsync<UserRow>("SELECT * FROM demo_users WHERE id=?",id);
+    if(!current)throw new Error("Could not create administrator");
+    const sessionId=newId();sessions.set(sessionId,id);
+    return {token:sessionId,user:mapUser(current),business:{id:"demo-store",name:input.storeName,currency:"ZAR"}} as T;
+  }
+
   if(pathname==="/auth/login"&&method==="POST"){
     const p=validate(loginInput,payload);
     const user=await db.getFirstAsync<UserRow>("SELECT * FROM demo_users WHERE username=?",p.username);
     if(!user || user.active!==1 || await passwordDigest(p.password,user.salt)!==user.password_digest)throw new Error("Invalid username or password");
     const generatedToken=newId();
     sessions.set(generatedToken,user.id);
-    result={token:generatedToken,user:mapUser(user),business:{id:"demo-store",name:"ShopLedger ZA Demo Store",currency:"ZAR"}} satisfies Session;
+    const store=await db.getFirstAsync<{name:string}>("SELECT name FROM demo_store WHERE id=1");
+    result={token:generatedToken,user:mapUser(user),business:{id:"demo-store",name:store?.name||"ShopLedger ZA Demo",currency:"ZAR"}} satisfies Session;
     return result as T;
   }
   const actor=await signedIn(db,token);
@@ -111,8 +134,8 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
   else if(pathname==="/products"&&method==="GET"){
     const q=queryValue("q").trim().slice(0,80).toLowerCase();
     const rows=q?
-      await db.getAllAsync<ProductRow>("SELECT * FROM demo_products WHERE lower(name) LIKE ? OR lower(coalesce(sku,'')) LIKE ? ORDER BY name LIMIT 50","%"+q+"%","%"+q+"%"):
-      await db.getAllAsync<ProductRow>("SELECT * FROM demo_products ORDER BY name LIMIT 50");
+      await db.getAllAsync<ProductRow>("SELECT * FROM demo_products WHERE deleted_at IS NULL AND (lower(name) LIKE ? OR lower(coalesce(sku,'')) LIKE ?) ORDER BY name LIMIT 50","%"+q+"%","%"+q+"%"):
+      await db.getAllAsync<ProductRow>("SELECT * FROM demo_products WHERE deleted_at IS NULL ORDER BY name LIMIT 50");
     result=rows.map(mapProduct);
   }
   else if(pathname==="/products"&&method==="POST"){
@@ -130,7 +153,7 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
     const id=pathname.slice("/products/".length);assertId(id);
     const p=validate(productInput.partial(),payload);
     await db.withExclusiveTransactionAsync(async tx=>{
-      const old=await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id);
+      const old=await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=? AND deleted_at IS NULL",id);
       if(!old)throw new Error("Product not found");
       const now=new Date().toISOString(),newStock=p.stockQty??old.stock_qty;
       await tx.runAsync("UPDATE demo_products SET name=?,sku=?,category=?,price_cents=?,cost_cents=?,stock_qty=?,reorder_level=?,track_inventory=?,active=?,updated_at=? WHERE id=?",
@@ -141,6 +164,17 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       result=mapProduct((await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id))!);
     });
   }
+  else if(pathname.startsWith("/products/")&&method==="DELETE"){
+    requireAdmin(actor);
+    const id=pathname.slice("/products/".length);assertId(id);
+    await db.withExclusiveTransactionAsync(async tx=>{
+      const item=await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=? AND deleted_at IS NULL",id);
+      if(!item)throw new Error("Product not found");
+      await tx.runAsync("UPDATE demo_products SET deleted_at=?,active=0,sku=NULL,updated_at=? WHERE id=?",
+        new Date().toISOString(),new Date().toISOString(),id);
+    });
+    result={deleted:true};
+  }
   else if(pathname.startsWith("/products/")&&pathname.endsWith("/movements")&&method==="GET"){
     requireAdmin(actor);const id=pathname.slice("/products/".length,-"/movements".length);assertId(id);
     const rows=await db.getAllAsync<MovementRow>("SELECT * FROM demo_stock_movements WHERE product_id=? ORDER BY created_at DESC LIMIT 100",id);
@@ -149,13 +183,33 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
   else if(pathname==="/customers"&&method==="GET"){
     const q=queryValue("q").trim().slice(0,80).toLowerCase();
     const rows=q?
-      await db.getAllAsync<CustomerRow>("SELECT * FROM demo_customers WHERE lower(name) LIKE ? OR lower(coalesce(phone,'')) LIKE ? ORDER BY name LIMIT 50","%"+q+"%","%"+q+"%"):
-      await db.getAllAsync<CustomerRow>("SELECT * FROM demo_customers ORDER BY name LIMIT 50");
+      await db.getAllAsync<CustomerRow>("SELECT * FROM demo_customers WHERE deleted_at IS NULL AND (lower(name) LIKE ? OR lower(coalesce(phone,'')) LIKE ?) ORDER BY name LIMIT 50","%"+q+"%","%"+q+"%"):
+      await db.getAllAsync<CustomerRow>("SELECT * FROM demo_customers WHERE deleted_at IS NULL ORDER BY name LIMIT 50");
     result=rows.map(mapCustomer);
   }
   else if(pathname==="/customers"&&method==="POST"){
     requireAdmin(actor);const p=validate(customerInput,payload),id=newId();
     await db.runAsync("INSERT INTO demo_customers(id,name,phone,balance_cents,active,created_at) VALUES (?,?,?,0,1,?)",id,p.name,p.phone||null,new Date().toISOString());
+    result=mapCustomer((await db.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
+  }
+  else if(pathname.startsWith("/customers/")&&method==="DELETE"){
+    requireAdmin(actor);
+    const id=pathname.slice("/customers/".length);assertId(id);
+    await db.withExclusiveTransactionAsync(async tx=>{
+      const customer=await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=? AND deleted_at IS NULL",id);
+      if(!customer)throw new Error("Customer not found");
+      if(customer.balance_cents!==0)throw new Error("Settle the outstanding balance before deleting this customer");
+      await tx.runAsync("UPDATE demo_customers SET deleted_at=?,active=0 WHERE id=?",new Date().toISOString(),id);
+    });
+    result={deleted:true};
+  }
+  else if(pathname.startsWith("/customers/")&&method==="PATCH"){
+    requireAdmin(actor);
+    const id=pathname.slice("/customers/".length);assertId(id);
+    const p=validate(customerInput.partial(),payload);
+    const old=await db.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=? AND deleted_at IS NULL",id);
+    if(!old)throw new Error("Customer not found");
+    await db.runAsync("UPDATE demo_customers SET name=?,phone=? WHERE id=?",p.name??old.name,p.phone===undefined?old.phone:(p.phone||null),id);
     result=mapCustomer((await db.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
   }
   else if(pathname.startsWith("/customers/")&&pathname.endsWith("/ledger")&&method==="GET"){
@@ -175,8 +229,9 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       if(existing){
         if(existing.customer_id!==id || existing.amount_cents!==-p.amountCents||existing.type!=="PAYMENT")throw new Error("Payment ID already used");
         result=mapCustomer((await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
+        return;
       }
-      const customer=await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=? AND active=1",id);
+      const customer=await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=? AND active=1 AND deleted_at IS NULL",id);
       if(!customer)throw new Error("Customer unavailable");
       if(customer.balance_cents<p.amountCents)throw new Error("Payment exceeds the outstanding balance");
       await tx.runAsync("UPDATE demo_customers SET balance_cents=balance_cents-? WHERE id=?",p.amountCents,id);
@@ -226,7 +281,7 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       const prepared:{product:ProductRow;quantity:number;lineTotalCents:number}[]=[];
       let total=0;
       for(const [id,info] of requested){
-        const item=await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=? AND active=1",id);
+        const item=await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=? AND active=1 AND deleted_at IS NULL",id);
         if(!item)throw new Error("A product is unavailable");
         if(item.price_cents!==info.expectedPriceCents)throw new Error("Product price changed. Refresh your cart");
         if(item.track_inventory===1 && item.stock_qty<info.quantity)throw new Error(item.name+" has insufficient stock");
@@ -244,8 +299,8 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
         p.id,receiptNumber,actor.id,p.customerId||null,p.paymentMethod,total,dateZA(now),iso);
       for(const entry of prepared){
         const item=entry.product;
-        await tx.runAsync("INSERT INTO demo_sale_lines(id,sale_id,product_id,name,sku,quantity,unit_price_cents,line_total_cents) VALUES(?,?,?,?,?,?,?,?)",
-          newId(),p.id,item.id,item.name,item.sku,entry.quantity,item.price_cents,entry.lineTotalCents);
+        await tx.runAsync("INSERT INTO demo_sale_lines(id,sale_id,product_id,name,sku,quantity,unit_price_cents,line_total_cents,affects_inventory) VALUES(?,?,?,?,?,?,?,?,?)",
+          newId(),p.id,item.id,item.name,item.sku,entry.quantity,item.price_cents,entry.lineTotalCents,item.track_inventory);
         if(item.track_inventory===1){
           await tx.runAsync("UPDATE demo_products SET stock_qty=stock_qty-?,updated_at=? WHERE id=?",entry.quantity,iso,item.id);
           await tx.runAsync("INSERT INTO demo_stock_movements(id,product_id,type,before_qty,delta_qty,after_qty,sale_id,created_at) VALUES(?,?,'SALE',?,?,?,?,?)",
@@ -260,8 +315,38 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       result={id:p.id,receiptNumber,totalCents:total,paymentMethod:p.paymentMethod,createdAt:iso} satisfies Sale;
     });
   }
+  else if(pathname.startsWith("/sales/")&&pathname.endsWith("/void")&&method==="POST"){
+    requireAdmin(actor);
+    const id=pathname.slice("/sales/".length,-"/void".length);assertId(id);
+    const input=validate(z.object({reason:z.string().trim().max(200).optional()}).strict(),payload);
+    await db.withExclusiveTransactionAsync(async tx=>{
+      const sale=await tx.getFirstAsync<SaleRow&{customer_id:string|null}>("SELECT * FROM demo_sales WHERE id=?",id);
+      if(!sale)throw new Error("Sale not found");
+      if(sale.status!=="completed")throw new Error("Sale already voided");
+      const rows=await tx.getAllAsync<{product_id:string;quantity:number;affects_inventory:number}>(
+        "SELECT product_id,quantity,affects_inventory FROM demo_sale_lines WHERE sale_id=?",id);
+      for(const row of rows){
+        if(!row.affects_inventory)continue;
+        const item=await tx.getFirstAsync<{stock_qty:number}>("SELECT stock_qty FROM demo_products WHERE id=?",row.product_id);
+        if(!item)throw new Error("Product for sale is unavailable");
+        await tx.runAsync("UPDATE demo_products SET stock_qty=stock_qty+?,updated_at=? WHERE id=?",row.quantity,new Date().toISOString(),row.product_id);
+        await tx.runAsync("INSERT INTO demo_stock_movements(id,product_id,type,before_qty,delta_qty,after_qty,sale_id,created_at) VALUES(?,?,'RESTOCK',?,?,?,?,?)",
+          newId(),row.product_id,item.stock_qty,row.quantity,item.stock_qty+row.quantity,id,new Date().toISOString());
+      }
+      if(sale.payment_method==="CREDIT"){
+        if(!sale.customer_id)throw new Error("Customer is missing from this credit sale");
+        const customer=await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",sale.customer_id);
+        if(!customer||customer.balance_cents<sale.total_cents)throw new Error("Credit sale cannot be voided after repayments reduce the account below the sale total");
+        await tx.runAsync("UPDATE demo_customers SET balance_cents=balance_cents-? WHERE id=?",sale.total_cents,sale.customer_id);
+        await tx.runAsync("INSERT INTO demo_ledger(id,customer_id,type,amount_cents,sale_id,note,created_at) VALUES(?,?,'REVERSAL',?,?,?,?)",
+          newId(),sale.customer_id,-sale.total_cents,id,"Sale voided: "+(input.reason||sale.receipt_number),new Date().toISOString());
+      }
+      await tx.runAsync("UPDATE demo_sales SET status='voided',void_reason=?,voided_at=? WHERE id=?",input.reason||null,new Date().toISOString(),id);
+    });
+    result={voided:true};
+  }
   else if(pathname==="/sales"&&method==="GET"){
-    const rows=await db.getAllAsync<SaleRow>("SELECT * FROM demo_sales ORDER BY created_at DESC LIMIT 50");
+    const rows=await db.getAllAsync<SaleRow>("SELECT s.*,c.name AS customer_name FROM demo_sales AS s LEFT JOIN demo_customers AS c ON c.id=s.customer_id ORDER BY s.created_at DESC LIMIT 100");
     result=rows.map(mapSale);
   }
   else if(pathname==="/reports/daily"&&method==="GET"){
@@ -275,7 +360,7 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       coalesce(sum(CASE WHEN payment_method='CASH' THEN total_cents ELSE 0 END),0) as cash_cents,
       coalesce(sum(CASE WHEN payment_method='CREDIT' THEN total_cents ELSE 0 END),0) as credit_cents,
       coalesce(sum(total_cents),0) as total_cents
-      FROM demo_sales WHERE business_date=?`,date);
+      FROM demo_sales WHERE business_date=? AND status='completed'`,date);
     const outstanding=await db.getFirstAsync<{total:number}>("SELECT coalesce(sum(balance_cents),0) as total FROM demo_customers");
     const products=await db.getFirstAsync<{total:number}>("SELECT count(*) as total FROM demo_products WHERE active=1");
     result={date,cashCount:row?.cash_count||0,creditCount:row?.credit_count||0,cashCents:row?.cash_cents||0,
