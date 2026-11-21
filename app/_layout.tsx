@@ -23,12 +23,12 @@ export default function RootLayout(){
   return <SafeAreaProvider>
     {blocked?<View style={styles.lock}>
       <Text style={styles.logo}>ShopLedger ZA</Text>
-      <Text style={styles.title}>{error?"Demo unavailable":!status?"Preparing demo…":status.state==="expired"?"Your 7-day demo has ended":"Check device date and time"}</Text>
+      <Text style={styles.title}>{error?"Demo unavailable":!status?"Preparing demo…":status.state==="expired"?"Trial period ends":"Check device date and time"}</Text>
       {error?<Text style={styles.description}>{error}</Text>:!status?<ActivityIndicator color="#164FBD" size="large"/>:
         <Text style={styles.description}>{status.state==="expired"?
-          "The evaluation period is complete. The app is now locked. Local records have not been deleted. Contact the supplier for the full version.":
+          "Your seven-day evaluation is complete. ShopLedger ZA is now locked. Your records remain on this phone. Contact Sadik to discuss full access.":
           "The device clock appears to have moved backward. Turn on automatic date and time, then reopen the app."}</Text>}
-      <Text style={styles.fine}>ShopLedger ZA · Offline evaluation</Text>
+      <View style={{alignItems:"center",marginTop:20,gap:7}}><Text style={{fontSize:14,color:"#102F66",fontWeight:"900"}}>An app by Sadik</Text><Text style={styles.fine}>ShopLedger ZA · Offline evaluation</Text></View>
     </View>:
       <AuthProvider>
         <View style={{flex:1}}>
