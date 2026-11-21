@@ -14,10 +14,10 @@ export default function RootLayout(){
     catch(reason){setStatus(null);setError(reason instanceof Error?reason.message:"Unable to open local demo data");}
   },[]);
   useEffect(()=>{
-    void refresh();
+    const initial=setTimeout(()=>{void refresh()},0);
     const interval=setInterval(()=>{void refresh()},30_000);
     const subscription=AppState.addEventListener("change",state=>{if(state==="active")void refresh()});
-    return ()=>{clearInterval(interval);subscription.remove()};
+    return ()=>{clearTimeout(initial);clearInterval(interval);subscription.remove()};
   },[refresh]);
   const blocked=error!==null||status?.state!=="active";
   return <SafeAreaProvider>
