@@ -315,6 +315,15 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       result={id:p.id,receiptNumber,totalCents:total,paymentMethod:p.paymentMethod,createdAt:iso} satisfies Sale;
     });
   }
+  else if(pathname.startsWith("/sales/")&&method==="GET"){
+    const id=pathname.slice("/sales/".length);assertId(id);
+    const sale=await db.getFirstAsync<SaleRow>(
+      "SELECT s.*,c.name AS customer_name FROM demo_sales AS s LEFT JOIN demo_customers AS c ON c.id=s.customer_id WHERE s.id=?",id);
+    if(!sale)throw new Error("Sale not found");
+    const lines=await db.getAllAsync<{name:string;sku:string|null;quantity:number;unit_price_cents:number;line_total_cents:number}>(
+      "SELECT name,sku,quantity,unit_price_cents,line_total_cents FROM demo_sale_lines WHERE sale_id=?",id);
+    result={...mapSale(sale),lines:lines.map(line=>({name:line.name,sku:line.sku,quantity:line.quantity,unitPriceCents:line.unit_price_cents,lineTotalCents:line.line_total_cents}))};
+  }
   else if(pathname.startsWith("/sales/")&&pathname.endsWith("/void")&&method==="POST"){
     requireAdmin(actor);
     const id=pathname.slice("/sales/".length,-"/void".length);assertId(id);
