@@ -1,47 +1,52 @@
-# ShopLedger ZA — Online POS V2
+# ShopLedger ZA — Seven-day offline evaluation
 
-Responsive **React Native + Expo + TypeScript** point of sale for Android phone and tablet.
+**Branch:** `demo/offline-7day` (not a production release).
 
-This feature branch replaces the original offline-driven application flow. Products are text-only; no product photos, image upload or local sales database. All sales, stock and credit balances are maintained by the NestJS/PostgreSQL backend.
+This APK has **no backend calls**: no HTTP, no PostgreSQL, and no internet required while using the app. It preserves the V2 responsive tablet/phone UI and uses **Expo SQLite** to store product catalog, staff users, credit customers, sales, stock movements, repayments and local report totals.
 
-## Features
-- Login-only app. **No public self-registration.** Admin creates users and credit customer accounts.
-- Large, square dashboard actions that adapt between phone and tablet widths.
-- Sell screen starts with **no products displayed**. Search by product name, SKU or barcode text to load live results (price and stock).
-- Cash checkout or a full-width **Add to Customer Account** action.
-- Credit charges add to customer balance; partial/full repayments reduce it. A ledger shows transactions.
-- Simplified, text-only product create/edit form for admins with inventory tracking, opening stock, reorder level, and stock audit history.
-- Basic admin-managed user list and daily sales summary.
-- Server verifies all checkout prices, permissions and stock, and commits a sale in a transaction.
+## Trial behaviour
 
-## Local development
+- 7 × 24 hours **from first opening the app**, not from download or build time.
+- A local timestamp and highest-observed timestamp are saved in `shopledger_za_demo.db`.
+- Every local business operation checks the deadline. The root app checks at launch, on resume, and every 30 seconds while open.
+- At expiry, a full-screen notice disables the app and records stay stored.
+- A significant device-clock rollback also blocks use until the clock is corrected.
+- **Not tamper-proof**: a knowledgeable user can modify the phone, clear app storage, or reinstall the APK and restart the trial. A persistent per-device expiry requires an activation server or managed distribution.
 
-Requires Node.js 22+, pnpm 10+, Android Studio emulator and the API from the matching V2 branch.
+## Demo credentials
+
+`demo` / `demo` (administrator). This is a convenience demo account, **not secure authentication**. The default sample data is fictional; do not enter real customer information.
+
+## Build APK
+
+Requirements: Node.js, pnpm, an Expo account for EAS cloud builds, and Android SDK if using a local emulator.
 
 ```bash
-git switch feature/online-pos-v2
+git fetch origin
+git switch --track origin/demo/offline-7day
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
-pnpm android
+pnpm lint
+pnpm export
+npx eas-cli login
+npx eas-cli build --platform android --profile demo
 ```
 
-Default local API URL: `http://10.0.2.2:3000/v1` for **Android emulator**. For a physical Android phone on a trusted Wi-Fi LAN, create `.env.local`:
+The **demo** EAS profile is configured for an installable, internally distributed Android APK. Signing credentials and an Expo account must be configured by the app owner. Expo will supply an APK download URL when the build succeeds.
 
-```
-EXPO_PUBLIC_API_URL=http://YOUR_MAC_LAN_IP:3000/v1
-```
+The Android package is `com.shopledger.za.demo`, distinct from the main app's package so it can be installed separately.
 
-Set backend `HOST=0.0.0.0` for LAN testing only. Use HTTPS in any deployment. Restart Expo after editing `.env.local`.
+## Test plan
 
-The backend must be started first, its V2 database initialized, and the first admin created with `npm run seed:admin`. See backend README.
+- First launch gives 7 full days; close/reopen preserves the start time.
+- Confirm no server is needed (turn on airplane mode).
+- Log in as demo/demo. Add a text-only product and a credit customer.
+- Cash checkout deducts stock. Credit checkout deducts stock and increases the customer's balance. Part-payment decreases it.
+- Reopen app: data persists. Reports reflect the local transactions.
+- Set phone clock forward by more than 7 days: the app should lock. Resetting it backward after expiry must not unlock it.
+- **Do not clear storage or uninstall** if you intend to preserve this local trial's data.
 
-## Working branch (not production-ready)
+## Licensing
 
-This branch introduces live API calls, but physical emulator/device and database integration testing remains necessary. No offline sales. Still to add: inventory audit logs, refunds, daily email reports, user password recovery, production-grade authentication/rate limits, VAT-compliant invoices, and deployment/TLS.
-
-## Upstream licence
-
-The original imported code in this project was based on PocketPOS by Harshitha Sompura, MIT licensed (2026). See **LICENSE.md** for the required attribution. This notice applies to retained/adapted upstream code; the ShopLedger ZA brand and its new application implementation are separate.
-
-Backend branch: https://github.com/sad1kul/shopledger-za-api/tree/feature/online-pos-v2
+The repo still contains reused code from PocketPOS by Harshitha Sompura, MIT (2026); preserve `LICENSE.md`. Our new demo modules and brand do not remove that licence obligation.

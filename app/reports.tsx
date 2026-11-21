@@ -20,7 +20,7 @@ export default function Reports(){
   if(!session)return <Redirect href="/"/>;
   return <Page title="Reports" action={<RefreshAction onPress={()=>void reload()}/>}>
     <Text style={[S.title,{marginBottom:6}]}>Daily Sales Report</Text>
-    <Text style={[S.muted,{marginBottom:16}]}>Direct database totals for the South African business day (Africa/Johannesburg).</Text>
+    <Text style={[S.muted,{marginBottom:16}]}>On-device SQLite totals for the South African business day (Africa/Johannesburg).</Text>
     <AdminOnly>
       {error?<Notice message={error}/>:null}
       {loading&&<Loading/>}

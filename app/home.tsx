@@ -45,6 +45,6 @@ export default function Home(){
         <item.icon size={31} color="#FFFFFF"/><View><Text style={{fontSize:20,fontWeight:"900",color:"#FFFFFF"}}>{item.title}</Text><Text style={{fontSize:12,color:"#FFFFFF",opacity:0.9,marginTop:4}}>{item.detail}</Text></View>
       </Pressable>)}
     </View>
-    <Panel style={{marginTop:20}}><View style={S.row}><WalletCards color={C.green} size={22}/><Text style={S.section}>Online first</Text></View><Text style={[S.muted,{marginTop:8}]}>Your sales and stock are saved directly to the central database. No offline checkout or local sale queue is used.</Text></Panel>
+    <Panel style={{marginTop:20}}><View style={S.row}><WalletCards color={C.green} size={22}/><Text style={S.section}>Offline demonstration</Text></View><Text style={[S.muted,{marginTop:8}]}>All sample products, sales, stock and credit balances are stored in a SQLite database on this phone only. The seven-day timer starts at first launch.</Text></Panel>
   </Page>;
 }

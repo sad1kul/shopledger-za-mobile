@@ -1,29 +1,9 @@
-import type { Session } from "./types";
+import type {Session} from "./types";
 
-/** Android emulator's host machine; override for real devices via EXPO_PUBLIC_API_URL. */
-export const API_BASE=(process.env.EXPO_PUBLIC_API_URL||"http://10.0.2.2:3000/v1").replace(/\/$/,"");
-
-export async function api<T>(path:string,token:string|null=null, init:RequestInit={}):Promise<T>{
-  let response:Response;
-  try {
-    response=await fetch(API_BASE+path,{
-      ...init,
-      headers:{
-        Accept:"application/json",
-        ...(init.body?{"Content-Type":"application/json"}:{}),
-        ...(token?{Authorization:`Bearer ${token}`}:{}),
-        ...(init.headers||{}),
-      }
-    });
-  } catch {
-    throw new Error("Cannot reach the server. Check that the API is running and your device can reach it.");
-  }
-  const data:unknown=await response.json().catch(()=>null);
-  if(!response.ok){
-    const message=data && typeof data==="object" && "message" in data ? (data as {message:unknown}).message : "Request failed";
-    throw new Error(Array.isArray(message)?message.join(", "):String(message));
-  }
-  return data as T;
+// Public UI API stays the same; every request is handled locally, with no network usage.
+export async function api<T>(path:string,token:string|null=null,init:RequestInit={}):Promise<T>{
+  const {demoApi}=await import("../demo/local-api");
+  return demoApi<T>(path,token,init);
 }
 export const signIn=(username:string,password:string)=>api<Session>("/auth/login",null,{method:"POST",body:JSON.stringify({username,password})});
 export const money=(cents:number)=>`${cents<0?"-":""}R ${(Math.abs(cents)/100).toFixed(2)}`;

@@ -122,7 +122,7 @@ export default function Sell(){
   </Panel>;
   return <Page title="Sell / Checkout">
     <Text style={[S.title,{marginBottom:8}]}>Sell / Checkout</Text>
-    <Text style={[S.muted,{marginBottom:15}]}>Search first. Prices and stock come from the server. Cash or customer account only.</Text>
+    <Text style={[S.muted,{marginBottom:15}]}>Search first. Prices and stock are stored on this phone. Cash or customer account only.</Text>
     {error?<Notice message={error}/>:null}
     <View style={{flexDirection:wide?"row":"column",gap:15,alignItems:"flex-start"}}>
       <View style={{flex:wide?1.1:undefined,width:wide?undefined:"100%"}}>{searchArea}</View>

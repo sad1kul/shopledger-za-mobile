@@ -37,7 +37,7 @@ export default function Products(){
     try{
       const data={name:form.name.trim(),sku:form.sku.trim()||null,category:form.category.trim()||null,priceCents,costCents,stockQty,reorderLevel,trackInventory:form.trackInventory,active:form.active};
       await api(selected?"/products/"+selected.id:"/products",session.token,{...body(data),method:selected?"PATCH":"POST"});
-      setShowForm(false);setSelected(null);setForm(empty);setMessage("Product saved to the central database.");
+      setShowForm(false);setSelected(null);setForm(empty);setMessage("Product saved to this phone.");
       await reload(query);
     }catch(e){setError(e instanceof Error?e.message:"Save failed")}
     finally{setBusy(false)}
@@ -56,7 +56,7 @@ export default function Products(){
   </Panel>;
   const editor=admin&&showForm?<Panel style={{flex:1}}>
     <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><Text style={S.section}>{selected?"Edit Product":"New Product"}</Text><Pressable onPress={()=>setShowForm(false)}><Text style={{color:C.blue,fontWeight:"700"}}>Close</Text></Pressable></View>
-    <Text style={[S.muted,{marginBottom:12}]}>No product images. All values save directly to the server.</Text>
+    <Text style={[S.muted,{marginBottom:12}]}>No product images. All values save directly to this phone.</Text>
     <Field label="Product name *" value={form.name} onChangeText={v=>change("name",v)} placeholder="e.g. A4 Copy Paper (500 sheets)"/>
     <Field label="SKU / Barcode (optional)" value={form.sku} onChangeText={v=>change("sku",v)} placeholder="PAP-A4-500"/>
     <Field label="Category (optional)" value={form.category} onChangeText={v=>change("category",v)} placeholder="Stationery"/>
@@ -69,7 +69,7 @@ export default function Products(){
     {selected&&<View style={{marginTop:20}}><Text style={[S.section,{marginBottom:8}]}>Stock movements</Text>{history.slice(0,10).map(x=><View key={x.id} style={{borderBottomWidth:1,borderColor:C.line,paddingVertical:8,flexDirection:"row",justifyContent:"space-between"}}><Text style={S.muted}>{x.type} · {new Date(x.createdAt).toLocaleDateString("en-ZA")}</Text><Text style={{color:x.deltaQty<0?C.red:C.green,fontWeight:"800"}}>{x.deltaQty>0?"+":""}{x.deltaQty} → {x.afterQty}</Text></View>)}{!history.length&&<Text style={S.muted}>No stock adjustments recorded.</Text>}</View>}
   </Panel>:null;
   return <Page title="Products" action={<RefreshAction onPress={()=>void reload(query)}/>}>
-    <Text style={[S.title,{marginBottom:5}]}>Product Management</Text><Text style={[S.muted,{marginBottom:16}]}>Search and update live inventory. No images or file uploads.</Text>
+    <Text style={[S.title,{marginBottom:5}]}>Product Management</Text><Text style={[S.muted,{marginBottom:16}]}>Search and update inventory stored on this device. No images or uploads.</Text>
     {error?<Notice message={error}/>:null}{message?<Notice message={message} isError={false}/>:null}
     <View style={{flexDirection:wide?"row":"column",gap:16,alignItems:"flex-start"}}>
       <View style={{width:wide?"50%":"100%"}}>{list}</View>

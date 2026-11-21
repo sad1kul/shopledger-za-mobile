@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "ShopLedger ZA",
-    "slug": "shopledger-za",
-    "version": "1.0.0",
+    "name": "ShopLedger ZA Demo",
+    "slug": "shopledger-za-demo",
+    "version": "0.9.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.shopledger.za",
+      "bundleIdentifier": "com.shopledger.za.demo",
       "buildNumber": "1"
     },
     "android": {
-      "package": "com.shopledger.za",
+      "package": "com.shopledger.za.demo",
       "versionCode": 1,
       "predictiveBackGestureEnabled": false
     },
