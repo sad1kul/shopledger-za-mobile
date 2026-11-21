@@ -39,7 +39,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - name: Check Android SDK environment
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME/platforms"
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Generate native Android project
