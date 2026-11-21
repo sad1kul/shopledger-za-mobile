@@ -1,7 +1,7 @@
 import { usePathname,router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CircleDollarSign,UsersRound,Package,ShoppingCart,BarChart3,LogOut,RefreshCw } from "lucide-react-native";
+import { CircleDollarSign,UsersRound,Package,ShoppingCart,BarChart3,Receipt,LogOut,RefreshCw } from "lucide-react-native";
 import { useWindowDimensions,ActivityIndicator,Pressable,ScrollView,StyleSheet,Text,TextInput,View, type ViewStyle } from "react-native";
 import type { ComponentType,PropsWithChildren,ReactNode } from "react";
 import { useAuth } from "./auth-context";
@@ -29,6 +29,7 @@ export function Page({title,children,action}:PropsWithChildren<{title:string;act
     {title:"Sell",path:"/sell",icon:ShoppingCart},
     {title:"Products",path:"/products",icon:Package},
     {title:"Customers",path:"/customers",icon:UsersRound},
+    {title:"Sales",path:"/sales",icon:Receipt},
     {title:"Reports",path:"/reports",icon:BarChart3,admin:true},
   ];
   return <View style={{flex:1,backgroundColor:C.bg}}>

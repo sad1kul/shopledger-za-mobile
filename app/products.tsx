@@ -1,7 +1,7 @@
 import { Redirect } from "expo-router";
-import { Plus,Search,Save } from "lucide-react-native";
+import { Plus,Search,Save,Trash2 } from "lucide-react-native";
 import { useCallback,useEffect,useState } from "react";
-import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
+import { Alert,Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
 import { api,body,centsFromInput,money } from "../src/online/api";
 import { useAuth } from "../src/online/auth-context";
 import type { Product, StockMovement } from "../src/online/types";
@@ -42,6 +42,23 @@ export default function Products(){
     }catch(e){setError(e instanceof Error?e.message:"Save failed")}
     finally{setBusy(false)}
   }
+  function deleteSelected(){
+    if(!session||!selected||busy)return;
+    const id=selected.id;
+    Alert.alert("Delete product?", "Remove "+selected.name+" from your catalog? Previous sales and inventory history are kept.",[
+      {text:"Cancel",style:"cancel"},
+      {text:"Delete product",style:"destructive",onPress:()=>{void (async()=>{
+        setBusy(true);setError("");setMessage("");
+        try{
+          await api("/products/"+id,session.token,{method:"DELETE"});
+          setSelected(null);setShowForm(false);setHistory([]);
+          setMessage("Product deleted from the catalog. Sales history is unchanged.");
+          await reload(query);
+        }catch(e){setError(e instanceof Error?e.message:"Unable to delete product")}
+        finally{setBusy(false)}
+      })();}}
+    ]);
+  }
   if(!session)return <Redirect href="/"/>;
   const list=<Panel style={{flex:1}}>
     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:10}}><Text style={S.section}>Products</Text>{admin&&<Button label="Add" icon={Plus} onPress={add}/>}</View>
@@ -52,7 +69,11 @@ export default function Products(){
       <Text style={S.muted}>SKU: {item.sku||"—"} · {item.category||"Uncategorized"}</Text>
       <View style={{flexDirection:"row",justifyContent:"space-between"}}><Text style={{color:item.trackInventory&&item.stockQty<=item.reorderLevel?C.red:C.green,fontWeight:"700"}}>Stock: {item.trackInventory?item.stockQty:"Not tracked"}{item.trackInventory&&item.stockQty<=item.reorderLevel?" · Low stock":""}</Text><Text style={S.muted}>{item.active?"Active":"Inactive"}{admin?" · Tap to edit":""}</Text></View>
     </Pressable>)}
-    {!loading&&!products.length&&<Text style={S.muted}>No products match this search.</Text>}
+    {!loading&&!products.length&&<View style={{alignItems:"center",gap:9,paddingVertical:26}}>
+      <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>{query?"No matching products":"Your product catalog is empty"}</Text>
+      <Text style={[S.muted,{textAlign:"center",lineHeight:19}]}>{query?"Try a different name or SKU.":"Start by adding a product with a name, price and optional stock."}</Text>
+      {!query&&admin&&<Button label="Add first product" icon={Plus} onPress={add}/>}
+    </View>}
   </Panel>;
   const editor=admin&&showForm?<Panel style={{flex:1}}>
     <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><Text style={S.section}>{selected?"Edit Product":"New Product"}</Text><Pressable onPress={()=>setShowForm(false)}><Text style={{color:C.blue,fontWeight:"700"}}>Close</Text></Pressable></View>
@@ -66,6 +87,9 @@ export default function Products(){
     <Pressable onPress={()=>change("trackInventory",!form.trackInventory)} style={[S.row,{padding:12,backgroundColor:C.bg,borderRadius:10,marginBottom:10}]}><Text style={{color:C.text,fontWeight:"700"}}>Track inventory</Text><Text style={{marginLeft:"auto",color:form.trackInventory?C.green:C.muted,fontWeight:"800"}}>{form.trackInventory?"Yes ✓":"No"}</Text></Pressable>
     <Pressable onPress={()=>change("active",!form.active)} style={[S.row,{padding:12,backgroundColor:C.bg,borderRadius:10,marginBottom:15}]}><Text style={{color:C.text,fontWeight:"700"}}>Available for sale</Text><Text style={{marginLeft:"auto",color:form.active?C.green:C.red,fontWeight:"800"}}>{form.active?"Yes ✓":"No"}</Text></Pressable>
     <Button label={busy?"Saving…":"Save Product"} icon={Save} onPress={()=>void save()} disabled={busy}/>
+    {selected&&<Pressable disabled={busy} onPress={deleteSelected} style={{marginTop:14,borderColor:"#F2C9C6",borderWidth:1,borderRadius:11,padding:12,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8}}>
+      <Trash2 size={18} color={C.red}/><Text style={{fontWeight:"800",color:C.red}}>Delete product</Text>
+    </Pressable>}
     {selected&&<View style={{marginTop:20}}><Text style={[S.section,{marginBottom:8}]}>Stock movements</Text>{history.slice(0,10).map(x=><View key={x.id} style={{borderBottomWidth:1,borderColor:C.line,paddingVertical:8,flexDirection:"row",justifyContent:"space-between"}}><Text style={S.muted}>{x.type} · {new Date(x.createdAt).toLocaleDateString("en-ZA")}</Text><Text style={{color:x.deltaQty<0?C.red:C.green,fontWeight:"800"}}>{x.deltaQty>0?"+":""}{x.deltaQty} → {x.afterQty}</Text></View>)}{!history.length&&<Text style={S.muted}>No stock adjustments recorded.</Text>}</View>}
   </Panel>:null;
   return <Page title="Products" action={<RefreshAction onPress={()=>void reload(query)}/>}>

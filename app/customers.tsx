@@ -1,8 +1,8 @@
 import { Redirect } from "expo-router";
-import { Plus,Search,WalletCards,ArrowDownLeft,ArrowUpRight } from "lucide-react-native";
+import { Plus,Search,WalletCards,ArrowDownLeft,ArrowUpRight,Pencil,Trash2 } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
 import { useCallback,useEffect,useRef,useState } from "react";
-import { Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
+import { Alert,Pressable,Text,TextInput,View,useWindowDimensions } from "react-native";
 import { api,body,centsFromInput,money } from "../src/online/api";
 import { useAuth } from "../src/online/auth-context";
 import type { Customer,CustomerDetail } from "../src/online/types";
@@ -14,6 +14,7 @@ export default function Customers(){
   const [selected,setSelected]=useState<string|null>(null);const [detail,setDetail]=useState<CustomerDetail|null>(null);
   const [name,setName]=useState("");const [phone,setPhone]=useState("");
   const [showAdd,setShowAdd]=useState(false);
+  const [editingId,setEditingId]=useState<string|null>(null);
   const [amount,setAmount]=useState("");const [note,setNote]=useState("");
   const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);
   const [message,setMessage]=useState("");const [error,setError]=useState("");
@@ -31,13 +32,16 @@ export default function Customers(){
     catch(e){setError(e instanceof Error?e.message:"Could not load account")}
   },[token]);
   useEffect(()=>{const timer=setTimeout(()=>void loadList(query),250);return()=>clearTimeout(timer)},[query,loadList]);
+  function beginAdd(){setEditingId(null);setName("");setPhone("");setShowAdd(true);setError("");}
+  function beginEdit(customer:Customer){setEditingId(customer.id);setName(customer.name);setPhone(customer.phone||"");setShowAdd(true);setError("");}
   async function create(){
     if(!session||busy||!name.trim())return;
     setBusy(true);setError("");setMessage("");
     try{
-      const result=await api<Customer>("/customers",session.token,body({name:name.trim(),phone:phone.trim()||null}));
-      setShowAdd(false);setName("");setPhone("");setSelected(result.id);await loadList(query);await loadDetail(result.id);
-      setMessage("Credit customer created.");
+      const result=await api<Customer>(editingId?"/customers/"+editingId:"/customers",session.token,
+        {...body({name:name.trim(),phone:phone.trim()||null}),method:editingId?"PATCH":"POST"});
+      setShowAdd(false);setEditingId(null);setName("");setPhone("");setSelected(result.id);await loadList(query);await loadDetail(result.id);
+      setMessage("Customer saved on this device.");
     }catch(e){setError(e instanceof Error?e.message:"Could not add customer")}
     finally{setBusy(false)}
   }
@@ -54,17 +58,34 @@ export default function Customers(){
     }catch(e){setError(e instanceof Error?e.message:"Payment failed. Retry with the same payment reference.")}
     finally{setBusy(false)}
   }
+  function deleteCustomer(){
+    if(!session||!detail||busy)return;
+    const target=detail.customer;
+    Alert.alert("Delete customer?", "Remove "+target.name+" from the active customer list? Any previous sale history will be preserved. Outstanding credit must be settled first.",[
+      {text:"Cancel",style:"cancel"},
+      {text:"Delete customer",style:"destructive",onPress:()=>{void (async()=>{
+        setBusy(true);setError("");setMessage("");
+        try{
+          await api("/customers/"+target.id,session.token,{method:"DELETE"});
+          setSelected(null);setDetail(null);setShowAdd(false);setEditingId(null);
+          setMessage("Customer deleted. Historical sales remain available.");
+          await loadList(query);
+        }catch(e){setError(e instanceof Error?e.message:"Cannot delete this customer")}
+        finally{setBusy(false)}
+      })();}}
+    ]);
+  }
   if(!session)return <Redirect href="/"/>;
   const customerList=<Panel>
     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
       <Text style={S.section}>Credit customers</Text>
-      {admin&&<Button label="Add" icon={Plus} onPress={()=>setShowAdd(!showAdd)}/>}
+      {admin&&<Button label="Add" icon={Plus} onPress={()=>showAdd?setShowAdd(false):beginAdd()}/>}
     </View>
     {admin&&showAdd&&<View style={{padding:13,backgroundColor:C.bg,borderRadius:12,marginBottom:15}}>
-      <Text style={[S.section,{marginBottom:10}]}>New credit customer</Text>
+      <Text style={[S.section,{marginBottom:10}]}>{editingId?"Edit customer":"New credit customer"}</Text>
       <Field label="Customer name *" value={name} onChangeText={setName} placeholder="Full name"/>
       <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad"/>
-      <Button label={busy?"Saving…":"Save Customer"} disabled={busy||!name.trim()} onPress={()=>void create()}/>
+      <Button label={busy?"Saving…":editingId?"Update Customer":"Save Customer"} disabled={busy||!name.trim()} onPress={()=>void create()}/>
     </View>}
     <View style={[S.row,{borderWidth:1,borderColor:C.line,borderRadius:11,paddingHorizontal:10,marginBottom:13}]}>
       <Search size={20} color={C.blue}/><TextInput style={{flex:1,minHeight:48}} value={query} onChangeText={setQuery} placeholder="Search customer name or phone"/>
@@ -77,12 +98,22 @@ export default function Customers(){
       </View>
       <Text style={[S.muted,{marginTop:4}]}>{customer.phone||"No phone"} · {customer.active?"Active":"Inactive"}</Text>
     </Pressable>)}
-    {!loading&&!list.length&&<Text style={S.muted}>No matching credit customers.</Text>}
+    {!loading&&!list.length&&<View style={{alignItems:"center",paddingVertical:22,gap:9}}>
+      <Text style={[S.section,{textAlign:"center"}]}>{query?"No matching customers":"No customers yet"}</Text>
+      <Text style={[S.muted,{textAlign:"center"}]}>{query?"Try another search.":"Add a customer to start using customer-account sales."}</Text>
+      {!query&&admin&&<Button label="Add first customer" icon={Plus} onPress={beginAdd}/>}
+    </View>}
   </Panel>;
   const customer=detail?.customer;
   const account=<Panel>
     {!selected?<Text style={S.muted}>Select a customer to view account balance and payments.</Text>:!detail?<Loading/>:<>
-      <Text style={S.section}>{customer?.name}</Text>
+      <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+        <Text style={S.section}>{customer?.name}</Text>
+        {admin&&<View style={S.row}>
+          <Pressable accessibilityLabel="Edit customer" onPress={()=>beginEdit(customer!)} style={{padding:9,backgroundColor:C.pale,borderRadius:9}}><Pencil size={18} color={C.blue}/></Pressable>
+          <Pressable accessibilityLabel="Delete customer" onPress={deleteCustomer} style={{padding:9,backgroundColor:"#FFF0EF",borderRadius:9}}><Trash2 size={18} color={C.red}/></Pressable>
+        </View>}
+      </View>
       <Text style={[S.muted,{marginTop:4}]}>{customer?.phone||"No phone number"}</Text>
       <View style={{marginVertical:17,backgroundColor:C.bg,borderRadius:13,padding:18}}>
         <Text style={S.muted}>Current outstanding balance</Text>
@@ -101,7 +132,7 @@ export default function Customers(){
       <Text style={[S.section,{marginBottom:10}]}>Account history</Text>
       {detail!.entries.map(entry=><View key={entry.id} style={{paddingVertical:11,borderBottomWidth:1,borderBottomColor:C.line,flexDirection:"row",alignItems:"center",gap:10}}>
         {entry.type==="CHARGE"?<ArrowUpRight color={C.red} size={20}/>:<ArrowDownLeft color={C.green} size={20}/>}
-        <View style={{flex:1}}><Text style={{fontWeight:"700",color:C.text}}>{entry.type==="CHARGE"?"Credit sale":"Repayment"}</Text><Text style={S.muted}>{new Date(entry.createdAt).toLocaleDateString("en-ZA")} · {entry.note||""}</Text></View>
+        <View style={{flex:1}}><Text style={{fontWeight:"700",color:C.text}}>{entry.type==="CHARGE"?"Credit sale":entry.type==="REVERSAL"?"Sale reversed":"Repayment"}</Text><Text style={S.muted}>{new Date(entry.createdAt).toLocaleDateString("en-ZA")} · {entry.note||""}</Text></View>
         <Text style={{color:entry.amountCents>0?C.red:C.green,fontWeight:"900"}}>{entry.amountCents>0?"+":""}{money(entry.amountCents)}</Text>
       </View>)}
       {!detail!.entries.length&&<Text style={S.muted}>No transactions yet.</Text>}
