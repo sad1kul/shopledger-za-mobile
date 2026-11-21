@@ -91,7 +91,9 @@ export async function getDemoStatus():Promise<TrialStatus>{
     if(!row)throw new Error("Trial record unavailable");
     const now=Date.now();
     const status=evaluateTrial(row.started_ms,row.highest_seen_ms,now);
-    if(status.state==="active" && now>row.highest_seen_ms){
+    // Persist the highest device time, including the first observation of expiry.
+    // Otherwise a clock moved forward past day seven and then backward could unlock it.
+    if(status.state!=="clock_error" && now>row.highest_seen_ms){
       await tx.runAsync("UPDATE demo_trial SET highest_seen_ms=? WHERE id=1",now);
     }
     holder.value=status;
