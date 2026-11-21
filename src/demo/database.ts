@@ -110,7 +110,8 @@ export const getDemoDatabase=():Promise<SQLiteDatabase>=>{
 
 export async function getDemoStatus():Promise<TrialStatus>{
   const db=await getDemoDatabase();
-  return db.withExclusiveTransactionAsync(async tx=>{
+  const holder:{value?:TrialStatus}={};
+  await db.withExclusiveTransactionAsync(async tx=>{
     const row=await tx.getFirstAsync<{started_ms:number;highest_seen_ms:number}>(
       "SELECT started_ms,highest_seen_ms FROM demo_trial WHERE id=1");
     if(!row)throw new Error("Trial record unavailable");
@@ -119,8 +120,10 @@ export async function getDemoStatus():Promise<TrialStatus>{
     if(status.state==="active" && now>row.highest_seen_ms){
       await tx.runAsync("UPDATE demo_trial SET highest_seen_ms=? WHERE id=1",now);
     }
-    return status;
+    holder.value=status;
   });
+  if(!holder.value)throw new Error("Trial status unavailable");
+  return holder.value;
 }
 export async function assertDemoActive():Promise<SQLiteDatabase>{
   const status=await getDemoStatus();

@@ -118,18 +118,18 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
   else if(pathname==="/products"&&method==="POST"){
     requireAdmin(actor);
     const p=validate(productInput,payload),now=new Date().toISOString(),id=newId();
-    result=await db.withExclusiveTransactionAsync(async tx=>{
+    await db.withExclusiveTransactionAsync(async tx=>{
       await tx.runAsync("INSERT INTO demo_products(id,name,sku,category,price_cents,cost_cents,stock_qty,reorder_level,track_inventory,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         id,p.name,p.sku||null,p.category||null,p.priceCents,p.costCents,p.stockQty,p.reorderLevel,p.trackInventory?1:0,p.active?1:0,now,now);
       if(p.stockQty>0)await tx.runAsync("INSERT INTO demo_stock_movements(id,product_id,type,before_qty,delta_qty,after_qty,created_at) VALUES(?,?,'OPENING',0,?,?,?)",newId(),id,p.stockQty,p.stockQty,now);
-      return mapProduct((await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id))!);
+      result=mapProduct((await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id))!);
     });
   }
   else if(pathname.startsWith("/products/")&&method==="PATCH"){
     requireAdmin(actor);
     const id=pathname.slice("/products/".length);assertId(id);
     const p=validate(productInput.partial(),payload);
-    result=await db.withExclusiveTransactionAsync(async tx=>{
+    await db.withExclusiveTransactionAsync(async tx=>{
       const old=await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id);
       if(!old)throw new Error("Product not found");
       const now=new Date().toISOString(),newStock=p.stockQty??old.stock_qty;
@@ -138,7 +138,7 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
         p.priceCents??old.price_cents,p.costCents??old.cost_cents,newStock,p.reorderLevel??old.reorder_level,
         (p.trackInventory??Boolean(old.track_inventory))?1:0,(p.active??Boolean(old.active))?1:0,now,id);
       if(newStock!==old.stock_qty)await tx.runAsync("INSERT INTO demo_stock_movements(id,product_id,type,before_qty,delta_qty,after_qty,created_at) VALUES(?,?,'ADJUSTMENT',?,?,?,?)",newId(),id,old.stock_qty,newStock-old.stock_qty,newStock,now);
-      return mapProduct((await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id))!);
+      result=mapProduct((await tx.getFirstAsync<ProductRow>("SELECT * FROM demo_products WHERE id=?",id))!);
     });
   }
   else if(pathname.startsWith("/products/")&&pathname.endsWith("/movements")&&method==="GET"){
@@ -170,11 +170,11 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
   else if(pathname.startsWith("/customers/")&&pathname.endsWith("/payments")&&method==="POST"){
     const id=pathname.slice("/customers/".length,-"/payments".length);assertId(id);
     const p=validate(paymentInput,payload);
-    result=await db.withExclusiveTransactionAsync(async tx=>{
+    await db.withExclusiveTransactionAsync(async tx=>{
       const existing=await tx.getFirstAsync<LedgerRow&{customer_id:string}>("SELECT * FROM demo_ledger WHERE id=?",p.id);
       if(existing){
         if(existing.customer_id!==id || existing.amount_cents!==-p.amountCents||existing.type!=="PAYMENT")throw new Error("Payment ID already used");
-        return mapCustomer((await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
+        result=mapCustomer((await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
       }
       const customer=await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=? AND active=1",id);
       if(!customer)throw new Error("Customer unavailable");
@@ -182,7 +182,7 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
       await tx.runAsync("UPDATE demo_customers SET balance_cents=balance_cents-? WHERE id=?",p.amountCents,id);
       await tx.runAsync("INSERT INTO demo_ledger(id,customer_id,type,amount_cents,note,created_at) VALUES (?,?,'PAYMENT',?,?,?)",
         p.id,id,-p.amountCents,p.note||null,new Date().toISOString());
-      return mapCustomer((await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
+      result=mapCustomer((await tx.getFirstAsync<CustomerRow>("SELECT * FROM demo_customers WHERE id=?",id))!);
     });
   }
   else if(pathname==="/users"&&method==="GET"){
@@ -213,9 +213,9 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
     const p=validate(saleInput,payload);
     if(p.paymentMethod==="CREDIT"&&!p.customerId)throw new Error("Choose a credit customer");
     if(p.paymentMethod==="CASH"&&p.customerId)throw new Error("Cash sales cannot have a customer account");
-    result=await db.withExclusiveTransactionAsync(async tx=>{
+    await db.withExclusiveTransactionAsync(async tx=>{
       const existing=await tx.getFirstAsync<SaleRow>("SELECT * FROM demo_sales WHERE id=?",p.id);
-      if(existing)return mapSale(existing);
+      if(existing){result=mapSale(existing);return;}
       const requested=new Map<string,{quantity:number;expectedPriceCents:number}>();
       for(const line of p.lines){
         const old=requested.get(line.productId);
@@ -257,7 +257,7 @@ export async function demoApi<T>(path:string,token:string|null,init:RequestInit)
         await tx.runAsync("INSERT INTO demo_ledger(id,customer_id,type,amount_cents,sale_id,note,created_at) VALUES(?,?,'CHARGE',?,?,?,?)",
           newId(),customer.id,total,p.id,receiptNumber,iso);
       }
-      return {id:p.id,receiptNumber,totalCents:total,paymentMethod:p.paymentMethod,createdAt:iso} satisfies Sale;
+      result={id:p.id,receiptNumber,totalCents:total,paymentMethod:p.paymentMethod,createdAt:iso} satisfies Sale;
     });
   }
   else if(pathname==="/sales"&&method==="GET"){
