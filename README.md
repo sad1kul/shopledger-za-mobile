@@ -1,27 +1,38 @@
-# ShopLedger ZA — Seven-day offline evaluation
+# ShopLedger ZA — Clean-start offline demo (7 days)
 
-**Branch:** `demo/offline-7day` (not a production release).
+Branch: `demo/offline-7day`. Responsive Expo / React Native (Android phone and tablet).
 
-This APK has **no backend calls**: no HTTP, no PostgreSQL, and no internet required while using the app. It preserves the V2 responsive tablet/phone UI and uses **Expo SQLite** to store product catalog, staff users, credit customers, sales, stock movements, repayments and local report totals.
+## Brand-new workspace on first launch
 
-## Trial behaviour
+There are **no seeded users, products, customers, sales, or reports**. On first opening the APK, the user creates their local store name and first administrator account (username and any non-empty password). This is one-time **device setup**, not public online registration. The app requires no server, internet connection or PostgreSQL.
 
-- 7 × 24 hours **from first opening the app**, not from download or build time.
-- A local timestamp and highest-observed timestamp are saved in `shopledger_za_demo.db`.
-- Every local business operation checks the deadline. The root app checks at launch, on resume, and every 30 seconds while open.
-- At expiry, a full-screen notice disables the app and records stay stored.
-- A significant device-clock rollback also blocks use until the clock is corrected.
-- **Not tamper-proof**: a knowledgeable user can modify the phone, clear app storage, or reinstall the APK and restart the trial. A persistent per-device expiry requires an activation server or managed distribution.
+The first-run database is `shopledger_za_demo_fresh.db` (a separate file from the earlier prototype). A newly installed APK starts blank. The device stores all catalog entries, cash/credit sales, credit repayments, inventory movements, staff accounts and reporting in Expo SQLite.
 
-## Demo credentials
+### Actions that work offline
 
-`demo` / `demo` (administrator). This is a convenience demo account, **not secure authentication**. The default sample data is fictional; do not enter real customer information.
+- First-run local store setup and admin sign-in; only the admin can add staff.
+- Add, edit and **delete** products. Products have no images; price, stock, SKU and inventory tracking stay available. Deleted products disappear from search and listings, but historic sales remain intact.
+- Add, edit and **delete** credit customers. An account with outstanding balance cannot be deleted; payment history and sale references remain intact.
+- Create cash sales or **Add to Customer Account** sales. Local SQLite transactions update stock and customer balances together.
+- View sales history and receipts; **void** completed sales rather than erase their financial records. Voiding restores tracked stock, adjusts credit balances when possible, and excludes the sale from daily totals.
+- View accurate daily reports with zero totals until the first sale.
+- Dashboard, responsive square quick-action tiles, and a subtle **App by Sadik** credit.
 
-## Build APK
+## Trial and data protection
 
-Requirements: Node.js, pnpm, an Expo account for EAS cloud builds, and Android SDK if using a local emulator.
+- Exactly 7 × 24 hours from **first opening** the app, not from the installation or APK build date.
+- The trial deadline and latest-seen device time are saved in the local database. A forward date beyond expiry locks the app, and the highest-seen timestamp prevents simply turning the clock backward afterward from unlocking that installed database.
+- On expiry, the full-screen message reads **"Trial period ends"**; the entire app locks. Stored customer and sales records are **not erased**.
+- A significant device-clock rollback before expiry also blocks access until the clock is restored.
+- **Offline enforcement is not tamper-proof.** Clearing app storage, uninstalling/reinstalling, modifying the APK or restoring an older copy of its database may reset the trial. Guaranteeing expiry across reinstalls requires an online activation service or managed devices.
+- This build is a **demo**: do not use real customer financial records.
+
+## Build installable Android APK
+
+Requires Node.js, pnpm and Expo/EAS access. The EAS `demo` build profile makes an installable Android APK.
 
 ```bash
+cd ~/Development/shopledger-za-mobile
 git fetch origin
 git switch --track origin/demo/offline-7day
 pnpm install --frozen-lockfile
@@ -33,20 +44,24 @@ npx eas-cli login
 npx eas-cli build --platform android --profile demo
 ```
 
-The **demo** EAS profile is configured for an installable, internally distributed Android APK. Signing credentials and an Expo account must be configured by the app owner. Expo will supply an APK download URL when the build succeeds.
+If you already have the demo branch locally, use `git switch demo/offline-7day && git pull origin demo/offline-7day` instead of the `--track` command.
 
-The Android package is `com.shopledger.za.demo`, distinct from the main app's package so it can be installed separately.
+APK signing / Expo project credentials may need initial configuration. **Expo JavaScript export is not an APK build**. No compiled installable APK should be claimed until the native build finishes.
 
-## Test plan
+The demo package ID is `com.shopledger.za.demo`, separate from the online app.
 
-- First launch gives 7 full days; close/reopen preserves the start time.
-- Confirm no server is needed (turn on airplane mode).
-- Log in as demo/demo. Add a text-only product and a credit customer.
-- Cash checkout deducts stock. Credit checkout deducts stock and increases the customer's balance. Part-payment decreases it.
-- Reopen app: data persists. Reports reflect the local transactions.
-- Set phone clock forward by more than 7 days: the app should lock. Resetting it backward after expiry must not unlock it.
-- **Do not clear storage or uninstall** if you intend to preserve this local trial's data.
+## Test checklist
 
-## Licensing
+1. Install on a new device or clear **only this demo app's** storage (doing so discards its local records and trial timestamp).
+2. Open without internet. Verify there is no sample admin login and no sample products, customers or sales.
+3. Create your store name and admin account; close/reopen and sign in again.
+4. Add two products and one customer, edit them, and delete an unused product.
+5. Cash sale → correct stock reduction and dashboard/report total.
+6. Credit sale → customer balance increases; partial repayment decreases it once.
+7. Void a sale → inventory, ledger and daily reports reflect the reversal.
+8. Verify a customer with outstanding balance cannot be deleted. After settlement, deletion is allowed and preserves history.
+9. Move a disposable test device's clock beyond day seven. The app should show the locked trial message and remain locked after moving the clock backward. Do not use a client device for clock-expiry tests.
 
-The repo still contains reused code from PocketPOS by Harshitha Sompura, MIT (2026); preserve `LICENSE.md`. Our new demo modules and brand do not remove that licence obligation.
+## Attribution
+
+Retained code derived from PocketPOS is MIT licensed. Preserve `LICENSE.md` as legally required; new branding, code and workflows do not remove the upstream notice.

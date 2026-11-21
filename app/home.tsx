@@ -9,7 +9,7 @@ import { C,Panel,Page,S,Notice } from "../src/online/ui";
 
 const actions=[
   {title:"Sell",detail:"Cash or customer account",route:"/sell",icon:ShoppingCart,color:C.green},
-  {title:"Products",detail:"Live stock and pricing",route:"/products",icon:Boxes,color:C.blue},
+  {title:"Products",detail:"Catalog and stock",route:"/products",icon:Boxes,color:C.blue},
   {title:"Credit Customers",detail:"Balances and repayments",route:"/customers",icon:UsersRound,color:"#C66A12"},
   {title:"Sales",detail:"History and voids",route:"/sales",icon:Receipt,color:"#0F6E83"},
   {title:"Reports",detail:"Daily store summary",route:"/reports",icon:BarChart3,color:"#6844BE",admin:true},

@@ -1,4 +1,4 @@
-import { Redirect } from "expo-router";
+import { Redirect,router } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { Search,Plus,Minus,Trash2,WalletCards,CreditCard,CheckCircle2 } from "lucide-react-native";
 import { useCallback,useEffect,useMemo,useRef,useState } from "react";
@@ -79,12 +79,13 @@ export default function Sell(){
       <Search color={C.blue} size={22}/>
       <TextInput value={query} onChangeText={v=>{setQuery(v);setError("")}} style={{flex:1,minHeight:54,color:C.text,fontSize:16}} placeholder="Search name, SKU or barcode" placeholderTextColor="#8997A8" autoCapitalize="none"/>
     </View>
-    <Text style={[S.muted,{marginVertical:12}]}>{query.trim()?loading?"Searching…":results.length+" matching products":"Enter a product name or SKU to begin. The list starts empty."}</Text>
+    <Text style={[S.muted,{marginVertical:12}]}>{query.trim()?loading?"Searching…":results.length+" matching products":"Enter a product name or SKU to begin. New stores start with no products."}</Text>
     {query.trim()&&results.map(item=><Pressable accessibilityRole="button" key={item.id} onPress={()=>add(item)} style={{borderWidth:1,borderColor:C.line,borderRadius:12,padding:13,marginBottom:9,backgroundColor:C.white,flexDirection:"row",gap:9,alignItems:"center"}}>
       <View style={{flex:1,gap:3}}><Text style={{fontSize:16,fontWeight:"800",color:C.text}}>{item.name}</Text><Text style={S.muted}>SKU: {item.sku||"—"}{item.category?" · "+item.category:""}</Text><Text style={{color:item.trackInventory&&item.stockQty===0?C.red:C.green,fontWeight:"700",fontSize:13}}>Stock: {item.trackInventory?item.stockQty:"Not tracked"}</Text></View>
       <View style={{alignItems:"flex-end",gap:8}}><Text style={{fontSize:17,fontWeight:"900",color:C.navy}}>{money(item.priceCents)}</Text><View style={{backgroundColor:C.pale,padding:6,borderRadius:8}}><Plus size={21} color={C.blue}/></View></View>
     </Pressable>)}
-    {query.trim()&&!loading&&results.length===0&&<Notice message="No matching products found" isError={false}/>}
+    {query.trim()&&!loading&&results.length===0&&<Notice message="No matching products found. Add an item from Products to get started." isError={false}/>}
+    {session?.user.role==="ADMIN"&&<Pressable onPress={()=>router.push("/products")} style={{marginTop:12,paddingVertical:10}}><Text style={{color:C.blue,fontWeight:"800"}}>Manage products →</Text></Pressable>}
   </Panel>;
   const cartArea=<Panel style={{flex:1}}>
     <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><Text style={S.section}>Current sale ({count})</Text><Pressable onPress={()=>{setCart([]);saleId.current=null;setReceipt(null)}}><Text style={{color:C.red,fontWeight:"700"}}>Clear</Text></Pressable></View>
