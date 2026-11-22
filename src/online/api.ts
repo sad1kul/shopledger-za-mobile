@@ -6,9 +6,9 @@ import type { Session } from "./types";
  * Production must never silently connect to the developer's emulator URL.
  */
 export function resolveApiBase(raw:string|undefined,development:boolean):string{
-  const value=(raw||"").trim().replace(/\\/$/,"");
+  const value=(raw||"").trim().replace(/\/$/,"");
   if(!value)return development?"http://10.0.2.2:3000/v1":"";
-  if(!/^https?:\\/\\/[^\\s/?#]+\\/v1$/.test(value))return "";
+  if(!/^https?:\/\/[^\s/?#]+\/v1$/.test(value))return "";
   if(!development&&!value.startsWith("https://"))return "";
   return value;
 }
