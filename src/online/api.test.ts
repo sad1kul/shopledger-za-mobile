@@ -6,10 +6,10 @@ describe("ZAR-only input",()=>{
 });
 
 describe("cPanel API address selection",()=>{
-  it("requires a configured HTTPS URL in release builds",()=>{
-    expect(resolveApiBase(undefined,false)).toBe("");
+  it("defaults to the chosen hosted HTTPS URL in release builds",()=>{
+    expect(resolveApiBase(undefined,false)).toBe("https://mobileapi.sadikul.me/v1");
     expect(resolveApiBase("http://10.0.2.2:3000/v1",false)).toBe("");
-    expect(resolveApiBase("https://api.shopledger.example/v1/",false)).toBe("https://api.shopledger.example/v1");
+    expect(resolveApiBase("https://mobileapi.sadikul.me/v1/",false)).toBe("https://mobileapi.sadikul.me/v1");
   });
   it("preserves emulator development without exposing it in production",()=>{
     expect(resolveApiBase(undefined,true)).toBe("http://10.0.2.2:3000/v1");

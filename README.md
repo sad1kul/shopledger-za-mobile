@@ -21,7 +21,7 @@ This feature branch replaces the original offline-driven application flow. Produ
 Requires Node.js 22+, pnpm 10+, Android Studio emulator and the API from the matching V2 branch.
 
 ```bash
-git switch feature/online-pos-v2
+git switch feature/cpanel-hosted-v2
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
@@ -46,12 +46,12 @@ This branch introduces live API calls, but physical emulator/device and database
 
 The original imported code in this project was based on PocketPOS by Harshitha Sompura, MIT licensed (2026). See **LICENSE.md** for the required attribution. This notice applies to retained/adapted upstream code; the ShopLedger ZA brand and its new application implementation are separate.
 
-Backend branch: https://github.com/sad1kul/shopledger-za-api/tree/feature/online-pos-v2
+Backend branch: https://github.com/sad1kul/shopledger-za-api/tree/feature/cpanel-hosted-v2
 
 ## cPanel-hosted API / release APK
 
 1. Confirm your cPanel Node.js application is running over HTTPS and that
-   `https://YOUR-API-SUBDOMAIN/v1/health` returns HTTP 200.
+   `https://mobileapi.sadikul.me/v1/health` returns HTTP 200.
 2. Create `.env.production` from `.env.production.example`, replacing the
    placeholder with your actual **HTTPS** API endpoint. Never put database
    credentials, admin passwords or session secrets in `EXPO_PUBLIC_*`.
@@ -64,10 +64,10 @@ Backend branch: https://github.com/sad1kul/shopledger-za-api/tree/feature/online
    silently saved locally; **V2 is online-only**.
 
 The development emulator still defaults to `http://10.0.2.2:3000/v1` when no
-URL is configured. Production builds intentionally have **no emulator fallback**,
-and reject non-HTTPS endpoints. A release APK without a configured valid HTTPS
-URL will show a server configuration error on login rather than sending
-credentials to an insecure endpoint.
+URL is configured. Production builds intentionally use `https://mobileapi.sadikul.me/v1` when
+`EXPO_PUBLIC_API_URL` is not set. They never fall back to the emulator address.
+Non-HTTPS overrides are rejected in release builds. This is an API address,
+not proof that the remote backend has been successfully deployed.
 
 ### Local development
 

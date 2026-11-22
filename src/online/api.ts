@@ -1,13 +1,13 @@
 import type { Session } from "./types";
 
-/** Android emulator's host machine; override for real devices via EXPO_PUBLIC_API_URL. */
+/** Phone and tablet use the deployed cPanel API over HTTPS in release builds. */
 /**
  * Expo embeds EXPO_PUBLIC_API_URL in the APK at build time.
  * Production must never silently connect to the developer's emulator URL.
  */
 export function resolveApiBase(raw:string|undefined,development:boolean):string{
   const value=(raw||"").trim().replace(/\/$/,"");
-  if(!value)return development?"http://10.0.2.2:3000/v1":"";
+  if(!value)return development?"http://10.0.2.2:3000/v1":"https://mobileapi.sadikul.me/v1";
   if(!/^https?:\/\/[^\s/?#]+\/v1$/.test(value))return "";
   if(!development&&!value.startsWith("https://"))return "";
   return value;
@@ -15,7 +15,7 @@ export function resolveApiBase(raw:string|undefined,development:boolean):string{
 export const API_BASE=resolveApiBase(process.env.EXPO_PUBLIC_API_URL,typeof __DEV__!=="undefined"&&__DEV__);
 
 export async function api<T>(path:string,token:string|null=null, init:RequestInit={}):Promise<T>{
-  if(!API_BASE)throw new Error("The server URL is missing or insecure. Configure EXPO_PUBLIC_API_URL=https://your-api-domain/v1 and rebuild the app.");
+  if(!API_BASE)throw new Error("The server URL is missing or insecure. Configure EXPO_PUBLIC_API_URL=https://mobileapi.sadikul.me/v1 and rebuild the app.");
   let response:Response;
   try {
     response=await fetch(API_BASE+path,{
