@@ -1,5 +1,7 @@
 # ShopLedger ZA — Online POS V2
 
+**cPanel-hosted branch:** `feature/cpanel-hosted-v2`. The NestJS API is deployed separately from the Android app; see the [backend cPanel guide](https://github.com/sad1kul/shopledger-za-api/blob/feature/cpanel-hosted-v2/docs/CPANEL_DEPLOYMENT.md).
+
 Responsive **React Native + Expo + TypeScript** point of sale for Android phone and tablet.
 
 This feature branch replaces the original offline-driven application flow. Products are text-only; no product photos, image upload or local sales database. All sales, stock and credit balances are maintained by the NestJS/PostgreSQL backend.
@@ -45,3 +47,40 @@ This branch introduces live API calls, but physical emulator/device and database
 The original imported code in this project was based on PocketPOS by Harshitha Sompura, MIT licensed (2026). See **LICENSE.md** for the required attribution. This notice applies to retained/adapted upstream code; the ShopLedger ZA brand and its new application implementation are separate.
 
 Backend branch: https://github.com/sad1kul/shopledger-za-api/tree/feature/online-pos-v2
+
+## cPanel-hosted API / release APK
+
+1. Confirm your cPanel Node.js application is running over HTTPS and that
+   `https://YOUR-API-SUBDOMAIN/v1/health` returns HTTP 200.
+2. Create `.env.production` from `.env.production.example`, replacing the
+   placeholder with your actual **HTTPS** API endpoint. Never put database
+   credentials, admin passwords or session secrets in `EXPO_PUBLIC_*`.
+3. Build the Android **release** APK only after configuring the endpoint.
+   Expo embeds `EXPO_PUBLIC_API_URL` at build time. Changing the server URL
+   later requires rebuilding the app.
+4. Install the release APK and verify admin login, search-first product lookup,
+   cash sale, Add to Customer Account, repayments and reports over mobile data.
+5. Turn off internet to confirm transactions fail clearly rather than being
+   silently saved locally; **V2 is online-only**.
+
+The development emulator still defaults to `http://10.0.2.2:3000/v1` when no
+URL is configured. Production builds intentionally have **no emulator fallback**,
+and reject non-HTTPS endpoints. A release APK without a configured valid HTTPS
+URL will show a server configuration error on login rather than sending
+credentials to an insecure endpoint.
+
+### Local development
+
+```bash
+git fetch origin
+git switch --track origin/feature/cpanel-hosted-v2
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm test && pnpm lint
+pnpm android
+```
+
+If already tracking this branch, use `git switch feature/cpanel-hosted-v2`
+and `git pull origin feature/cpanel-hosted-v2`.
+
+**Do not distribute this as a production financial POS until the hosted
+database, TLS, backup/recovery and authenticated transactions are verified.**
